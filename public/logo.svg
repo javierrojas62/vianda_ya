@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- ViandaYa · logo a color (fondo naranja con la misma cazuela que la silueta) -->
+  <defs>
+    <linearGradient id="vy-fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f76707"/>
+      <stop offset="1" stop-color="#d9480f"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#vy-fondo)"/>
+  <g transform="translate(64 56) scale(0.375)">
+    <g fill="none" stroke="#ffffff" stroke-width="64" stroke-linecap="round">
+      <path d="M372 372 C312 312 432 262 372 192"/>
+      <path d="M512 372 C446 300 578 246 512 150"/>
+      <path d="M652 372 C592 312 712 262 652 192"/>
+    </g>
+    <rect x="112" y="440" width="800" height="92" rx="46" fill="#ffffff"/>
+    <path d="M168 560 H856 C856 742 706 858 512 858 C318 858 168 742 168 560 Z" fill="#ffffff"/>
+    <rect x="352" y="846" width="320" height="62" rx="31" fill="#ffffff"/>
+  </g>
+</svg>

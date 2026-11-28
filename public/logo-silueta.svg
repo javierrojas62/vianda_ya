@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- ViandaYa · silueta para efectos de vidrio (ReactDrops): un solo color, fondo transparente.
+       Cazuela con tres hilos de vapor; el corte entre borde y cuenco da relieve al vidrio. -->
+  <g fill="none" stroke="#e8590c" stroke-width="64" stroke-linecap="round">
+    <path d="M372 372 C312 312 432 262 372 192"/>
+    <path d="M512 372 C446 300 578 246 512 150"/>
+    <path d="M652 372 C592 312 712 262 652 192"/>
+  </g>
+  <rect x="112" y="440" width="800" height="92" rx="46" fill="#e8590c"/>
+  <path d="M168 560 H856 C856 742 706 858 512 858 C318 858 168 742 168 560 Z" fill="#e8590c"/>
+  <rect x="352" y="846" width="320" height="62" rx="31" fill="#e8590c"/>
+</svg>
