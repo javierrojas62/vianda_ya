@@ -71,6 +71,7 @@ Además se necesita:
 - **Fotos, edición de platos y horario**: correr [`supabase/platos_y_horario.sql`](supabase/platos_y_horario.sql) (crea el bucket `platos`, sus permisos, y los triggers que actualizan menús al renombrar, impiden borrar platos en uso y rechazan pedidos fuera de horario).
 - **Pedidos anticipados**: correr [`supabase/pedidos_anticipados.sql`](supabase/pedidos_anticipados.sql) (permite pedir para hoy o días futuros con menú; el horario solo limita los pedidos del día).
 - **WhatsApp del local**: correr [`supabase/whatsapp.sql`](supabase/whatsapp.sql) (agrega `ajustes.whatsapp`, que se carga desde la pestaña Menú).
+- **Cambiar la contraseña de un cliente** (pestaña Clientes): deployar la Edge Function con `supabase functions deploy cambiar-clave-cliente` y revisar que la **Site URL** en *Authentication → URL Configuration* sea la dirección de la app, porque el mail de "elegí tu contraseña" vuelve ahí.
 - Políticas **RLS** acordes a cada rol (el cliente solo ve y modifica sus pedidos; el local accede a todo).
 
 Las fechas se manejan en formato `AAAA-MM-DD` con la zona horaria de Argentina (`America/Argentina/San_Juan`).

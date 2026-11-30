@@ -12,6 +12,25 @@
   let form = $state({ nombre: '', apellido: '', telefono: '', direccion: '' })
   let guardando = $state(false)
 
+  // Contraseña: id del cliente con el panel abierto y la clave que se está escribiendo
+  let claveId = $state(null)
+  let claveNueva = $state('')
+  let mostrarClave = $state(false)
+  let enviandoClave = $state(false)
+
+  // Letras y números sin los que se confunden (l, 1, O, 0) para dictarla sin errores
+  const CARACTERES_CLAVE = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+  // Mensajes en español para los códigos de error de la función cambiar-clave-cliente
+  const ERRORES_CLAVE = {
+    CLAVE_CORTA: 'La contraseña tiene que tener al menos 8 caracteres',
+    CLAVE_DEBIL: 'La contraseña es muy fácil de adivinar, probá con otra (o tocá Generar)',
+    SOLO_LOCAL: 'Solo el local puede cambiar contraseñas',
+    NO_ES_CLIENTE: 'Ese usuario no es un cliente',
+    SIN_MAIL: 'El cliente no tiene un mail cargado',
+    MUCHOS_MAILS: 'Se mandaron demasiados mails seguidos, esperá unos minutos y volvé a probar'
+  }
+
   // Filtra por nombre o apellido y pone primero los que faltan aprobar
   let lista = $derived(
     clientes
@@ -49,6 +68,7 @@
   }
 
   function editar(c) {
+    claveId = null // si estaba abierto el panel de contraseña, se cierra
     editandoId = c.id
     form = {
       nombre: c.nombre,
@@ -84,6 +104,66 @@
       mensaje = 'Cliente actualizado'
     }
     guardando = false
+  }
+
+  // Abre o cierra el panel de contraseña (y cierra la edición si estaba abierta)
+  function alternarClave(c) {
+    editandoId = null
+    claveId = claveId === c.id ? null : c.id
+    claveNueva = ''
+    mostrarClave = false
+    error = ''
+    mensaje = ''
+  }
+
+  function cerrarClave() {
+    claveId = null
+    claveNueva = ''
+    mostrarClave = false
+  }
+
+  // Arma una clave de 10 caracteres al azar y la deja visible para pasársela al cliente
+  function generarClave() {
+    const azar = crypto.getRandomValues(new Uint32Array(10))
+    claveNueva = Array.from(azar, (n) => CARACTERES_CLAVE[n % CARACTERES_CLAVE.length]).join('')
+    mostrarClave = true
+  }
+
+  // Llama a la Edge Function; devuelve sus datos o null si falló (y deja el error en pantalla)
+  async function llamarFuncionClave(c, accion) {
+    enviandoClave = true
+    error = ''
+    mensaje = ''
+    const { data, error: err } = await supabase.functions.invoke('cambiar-clave-cliente', {
+      body: { clienteId: c.id, accion, clave: accion === 'clave' ? claveNueva : undefined }
+    })
+    enviandoClave = false
+    if (!err) return data
+    let codigo = ''
+    try {
+      codigo = (await err.context.json()).error
+    } catch {
+      // sin respuesta JSON (por ejemplo, sin conexión): queda el mensaje genérico
+    }
+    error = ERRORES_CLAVE[codigo] ?? 'No se pudo cambiar la contraseña, probá de nuevo'
+    return null
+  }
+
+  async function guardarClave(c) {
+    if (claveNueva.length < 8) return
+    if (!confirm(`¿Cambiar la contraseña de ${c.nombre} ${c.apellido}? La anterior deja de funcionar.`)) return
+    if (await llamarFuncionClave(c, 'clave')) {
+      cerrarClave()
+      mensaje = `Contraseña de ${c.nombre} ${c.apellido} cambiada`
+    }
+  }
+
+  async function mandarMailClave(c) {
+    const data = await llamarFuncionClave(c, 'mail')
+    if (data) {
+      cerrarClave()
+      mensaje = `Le mandamos un mail a ${data.email} para que elija su contraseña`
+    }
   }
 </script>
 
@@ -171,6 +251,15 @@
                 <button class="btn btn-sm btn-outline-secondary" onclick={() => editar(c)} title="Editar" aria-label="Editar a {c.nombre} {c.apellido}">
                   <i class="bi bi-pencil"></i>
                 </button>
+                <button
+                  class="btn btn-sm btn-outline-secondary"
+                  onclick={() => alternarClave(c)}
+                  title="Cambiar contraseña"
+                  aria-label="Cambiar la contraseña de {c.nombre} {c.apellido}"
+                  aria-expanded={claveId === c.id}
+                >
+                  <i class="bi bi-key"></i>
+                </button>
                 {#if c.aprobado}
                   <button class="btn btn-sm btn-outline-danger" onclick={() => cambiarAprobacion(c)}>
                     <i class="bi bi-slash-circle me-1"></i>Bloquear
@@ -182,6 +271,48 @@
                 {/if}
               </td>
             </tr>
+            {#if claveId === c.id}
+              <!-- Panel para cambiar la contraseña, justo debajo del cliente -->
+              <tr class="fila-editando fila-clave">
+                <td colspan="5">
+                  <div class="small fw-semibold mb-2">
+                    <i class="bi bi-key me-1"></i>Contraseña de {c.nombre} {c.apellido}
+                  </div>
+                  <div class="input-group input-group-sm clave mb-2">
+                    <input
+                      type={mostrarClave ? 'text' : 'password'}
+                      class="form-control"
+                      bind:value={claveNueva}
+                      autocomplete="new-password"
+                      minlength="8"
+                      placeholder="Nueva contraseña (mínimo 8)"
+                      aria-label="Nueva contraseña de {c.nombre} {c.apellido}"
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary"
+                      onclick={() => (mostrarClave = !mostrarClave)}
+                      title={mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      aria-label={mostrarClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      <i class="bi" class:bi-eye-slash={mostrarClave} class:bi-eye={!mostrarClave}></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" onclick={generarClave}>
+                      <i class="bi bi-shuffle me-1"></i>Generar
+                    </button>
+                  </div>
+                  <div class="d-flex flex-wrap gap-2 acciones-clave">
+                    <button class="btn btn-sm btn-primary" onclick={() => guardarClave(c)} disabled={claveNueva.length < 8 || enviandoClave}>
+                      {#if enviandoClave}<span class="spinner-border spinner-border-sm"></span>{:else}<i class="bi bi-check2 me-1"></i>Guardar contraseña{/if}
+                    </button>
+                    <button class="btn btn-sm btn-outline-primary" onclick={() => mandarMailClave(c)} disabled={enviandoClave}>
+                      <i class="bi bi-envelope me-1"></i>Mandarle un mail para que la elija
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick={cerrarClave} disabled={enviandoClave}>Cancelar</button>
+                  </div>
+                </td>
+              </tr>
+            {/if}
           {/if}
         {:else}
           <tr><td colspan="5" class="text-center text-secondary py-4">No hay clientes que coincidan.</td></tr>
@@ -203,4 +334,10 @@
   /* Al editar en el celular, apellido y nombre van uno al lado del otro */
   @media (max-width: 767.98px) { .celda-nombre { display: flex !important; gap: .5rem; } .celda-nombre input { margin: 0 !important; } }
   td input { min-width: 130px; }
+  /* Panel de contraseña */
+  .clave { max-width: 360px; }
+  @media (max-width: 767.98px) {
+    .clave { max-width: none; }
+    .acciones-clave .btn { flex: 1 1 100%; } /* en el celular, un botón por renglón */
+  }
 </style>
