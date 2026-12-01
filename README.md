@@ -88,8 +88,9 @@ npm run preview   # sirve dist/ localmente
     ├── App.svelte              # Barra superior, sesión, tema, inactividad y ruteo según el rol
     ├── app.css                 # Tema sobre Bootstrap (paleta, modo oscuro, accesibilidad)
     └── lib/
-        ├── supabase.js         # Cliente de Supabase
-        ├── utils.js            # Fechas, moneda (ARS), horas y fotos
+        ├── supabase.js         # Cliente de Supabase (sesión en cookies)
+        ├── utils.js            # Fecha de hoy, moneda (ARS), horas y fotos
+        ├── fechas.js           # Cálculos con fechas AAAA-MM-DD: sumar días, días hábiles, nombres
         ├── inactividad.js      # Cierre de sesión por inactividad
         ├── Auth.svelte         # Ingreso, registro y "olvidé mi contraseña"
         ├── CambiarClave.svelte # Cambio de contraseña (y la nueva al volver del mail)
@@ -101,5 +102,24 @@ npm run preview   # sirve dist/ localmente
         ├── MenuDia.svelte      # Precio, horario, WhatsApp, platos y menú de los próximos días
         ├── Clientes.svelte     # Aprobación, edición y contraseña de clientes
         ├── Estadisticas.svelte # Indicadores, gráficos y predicción
+        ├── componentes/        # Piezas de cada pantalla: reciben datos por props y avisan con callbacks
+        │   ├── cliente/
+        │   │   ├── TarjetaPedido.svelte    # Plato del día elegido: stock, horario, cantidad, pedir/cancelar
+        │   │   ├── ChipsDias.svelte        # Días con menú (celular y tablet)
+        │   │   ├── ProximosPedidos.svelte  # Pedidos del cliente de hoy en adelante
+        │   │   ├── MenuSemana.svelte       # Platos de los próximos días con foto
+        │   │   └── InfoLocal.svelte        # Horario, entregas, precio y WhatsApp
+        │   ├── estadisticas/
+        │   │   ├── Prediccion.svelte       # Viandas a cocinar el próximo día hábil
+        │   │   ├── TarjetaKpi.svelte       # Un indicador con su variación
+        │   │   ├── GraficoSemanas.svelte   # Ventas de las últimas 8 semanas
+        │   │   ├── BarrasHorizontales.svelte # Rankings: platos más pedidos y promedio por día
+        │   │   └── MejoresClientes.svelte  # Top 5 de clientes
+        │   └── menu/
+        │       ├── MenuProximosDias.svelte # Plato y stock de los próximos 10 días hábiles
+        │       ├── PrecioVianda.svelte     # Precio de la vianda
+        │       ├── HorarioPedidos.svelte   # Horario de pedidos
+        │       ├── WhatsappLocal.svelte    # WhatsApp del local
+        │       └── ListaPlatos.svelte      # Catálogo de platos con foto
         └── liquid-glass/       # Motor WebGL2 del "Liquid Glass Logo" de ReactDrops (licencia en cada archivo)
 ```
