@@ -1,7 +1,12 @@
 <script>
   import { supabase } from './supabase.js'
-  import { hoy as fechaDeHoy, pesos, horaActual, horaCorta, urlImagen } from './utils.js'
+  import { hoy as fechaDeHoy, horaActual, urlImagen } from './utils.js'
   import { textoDia } from './fechas.js'
+  import ChipsDias from './componentes/cliente/ChipsDias.svelte'
+  import TarjetaPedido from './componentes/cliente/TarjetaPedido.svelte'
+  import ProximosPedidos from './componentes/cliente/ProximosPedidos.svelte'
+  import MenuSemana from './componentes/cliente/MenuSemana.svelte'
+  import InfoLocal from './componentes/cliente/InfoLocal.svelte'
 
   let { perfil } = $props()
 
@@ -177,243 +182,46 @@
         <p class="text-secondary mb-0">Volvé en un rato, el local lo está cargando.</p>
       </div>
     {:else}
-      <!-- Días con menú -->
-      <div class="dias d-flex d-lg-none gap-2 overflow-auto pb-2 mb-3">
-        {#each menus as m (m.fecha)}
-          <button
-            class="btn btn-sm rounded-pill text-nowrap text-capitalize"
-            class:btn-primary={m.fecha === seleccionada}
-            class:btn-outline-secondary={m.fecha !== seleccionada}
-            class:bg-surface={m.fecha !== seleccionada}
-            aria-pressed={m.fecha === seleccionada}
-            onclick={() => elegirDia(m.fecha)}
-          >
-            {m.fecha === hoy ? 'Hoy' : textoDia(m.fecha).corto}
-            {#if pedidos[m.fecha]}
-              <i class="bi bi-check-circle-fill ms-1" class:text-success={m.fecha !== seleccionada}></i>
-            {/if}
-          </button>
-        {/each}
-      </div>
-
-      <div class="card overflow-hidden">
-        {#if fotos[menu.descripcion]}
-          <img class="foto" src={fotos[menu.descripcion]} alt={menu.descripcion} width="800" height="220" decoding="async" />
-        {:else}
-          <div class="plato d-flex align-items-center justify-content-center">
-            <i class="bi bi-egg-fried"></i>
-          </div>
-        {/if}
-
-        <div class="cuerpo-pedido card-body p-4">
-          <div class="d-flex flex-wrap gap-2 mb-2">
-            <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">
-              {esHoy ? 'Menú de hoy' : `Menú del ${dia.largo}`}
-            </span>
-            {#if horario && esHoy}
-              <span class="badge rounded-pill" class:bg-success-subtle={abierto} class:text-success-emphasis={abierto}
-                class:bg-secondary-subtle={!abierto} class:text-secondary-emphasis={!abierto}>
-                <i class="bi bi-clock me-1"></i>Pedidos de {horaCorta(horario.desde)} a {horaCorta(horario.hasta)} hs
-              </span>
-            {/if}
-          </div>
-          <h2 class="fw-bold mb-1">{menu.descripcion}</h2>
-          <p class="text-secondary mb-2">{pesos(precioUnitario)} por vianda</p>
-          {#if disponible !== null}
-            <span
-              class="badge rounded-pill mb-3"
-              class:bg-danger-subtle={disponible === 0}
-              class:text-danger-emphasis={disponible === 0}
-              class:bg-warning-subtle={disponible > 0 && disponible <= 5}
-              class:text-warning-emphasis={disponible > 0 && disponible <= 5}
-              class:bg-success-subtle={disponible > 5}
-              class:text-success-emphasis={disponible > 5}
-            >
-              <i class="bi bi-box-seam me-1"></i>
-              {disponible === 0 ? 'Sin viandas disponibles' : `Quedan ${disponible} vianda${disponible > 1 ? 's' : ''}`}
-            </span>
-          {/if}
-
-          {#if pedido && pedido.estado !== 'pendiente'}
-            <div class="alert alert-success mb-0">
-              <i class="bi bi-check-circle-fill me-2"></i>
-              Tu pedido de <strong>{pedido.cantidad} vianda{pedido.cantidad > 1 ? 's' : ''}</strong> ya fue {pedido.estado}.
-            </div>
-          {:else if !abierto}
-            {#if pedido}
-              <div class="alert alert-success mb-0">
-                <i class="bi bi-check-circle-fill me-2"></i>
-                Tu pedido de <strong>{pedido.cantidad} vianda{pedido.cantidad > 1 ? 's' : ''}</strong> está confirmado.
-                Ya cerró el horario, así que no se puede modificar.
-              </div>
-            {:else}
-              <div class="alert alert-secondary text-center mb-0">
-                <i class="bi bi-clock-history d-block fs-2 mb-1"></i>
-                {#if antesDeAbrir}
-                  <strong>Los pedidos de hoy abren a las {horaCorta(horario.desde)} hs.</strong>
-                {:else}
-                  <strong>El horario de pedidos de hoy ya cerró.</strong>
-                  {#if menus.length > 1}
-                    <br /><span class="small">Elegí otro día arriba para pedir por adelantado.</span>
-                  {/if}
-                {/if}
-              </div>
-            {/if}
-          {:else if agotado}
-            <div class="alert alert-secondary text-center mb-0">
-              <i class="bi bi-emoji-frown d-block fs-2 mb-1"></i>
-              <strong>Se agotaron las viandas de {dia.largo}.</strong>
-            </div>
-          {:else}
-
-            <div class="fila-cantidad d-flex align-items-center justify-content-between my-4">
-              <span class="fw-semibold">Cantidad</span>
-              <div class="btn-group" role="group">
-                <button class="btn btn-outline-secondary" onclick={() => cantidad--} disabled={cantidad <= 1} aria-label="Restar">
-                  <i class="bi bi-dash-lg"></i>
-                </button>
-                <span class="btn btn-outline-secondary text-body bg-surface fw-bold px-4 pe-none">{cantidad}</span>
-                <button class="btn btn-outline-secondary" onclick={() => cantidad++} disabled={cantidad >= maximo} aria-label="Sumar">
-                  <i class="bi bi-plus-lg"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-baseline border-top pt-3 mb-3">
-              <span class="text-secondary">Total</span>
-              <span class="fs-3 fw-bold">{pesos(total)}</span>
-            </div>
-
-            <button class="btn btn-primary btn-lg w-100" onclick={guardar} disabled={guardando || sinCambios}>
-              {#if guardando}
-                <span class="spinner-border spinner-border-sm me-2"></span>Guardando...
-              {:else if pedido}
-                <i class="bi bi-arrow-repeat me-2"></i>Actualizar pedido
-              {:else}
-                <i class="bi bi-bag-check me-2"></i>Pedir para {dia.largo}
-              {/if}
-            </button>
-
-            {#if pedido}
-              <button class="btn btn-link text-danger w-100 mt-2" onclick={cancelar}>Cancelar pedido</button>
-            {/if}
-          {/if}
-
-          {#if error}
-            <div class="alert alert-danger py-2 mt-3 mb-0">{error}</div>
-          {/if}
-          {#if mensaje}
-            <div class="alert alert-success py-2 mt-3 mb-0"><i class="bi bi-check2 me-1"></i>{mensaje}</div>
-          {/if}
-        </div>
-      </div>
+      <ChipsDias {menus} {pedidos} {seleccionada} {hoy} onElegirDia={elegirDia} />
+      <TarjetaPedido
+        {menu}
+        foto={fotos[menu.descripcion]}
+        {dia}
+        {esHoy}
+        {horario}
+        {abierto}
+        {antesDeAbrir}
+        hayOtrosDias={menus.length > 1}
+        {disponible}
+        {agotado}
+        {pedido}
+        {precioUnitario}
+        {cantidad}
+        {maximo}
+        {total}
+        {guardando}
+        {sinCambios}
+        {error}
+        {mensaje}
+        onCantidad={(n) => (cantidad = n)}
+        onGuardar={guardar}
+        onCancelar={cancelar}
+      />
     {/if}
   </section>
 
   {#if !cargando}
     <!-- columna derecha: próximos pedidos -->
     <div class="area-izq d-grid gap-4 align-content-start">
-      <div class="card">
-        <div class="card-header py-3"><i class="bi bi-bag-check me-2 text-primary"></i>Próximos pedidos</div>
-        {#if misPedidos.length === 0}
-          <div class="card-body text-secondary small">
-            Todavía no pediste para los próximos días. Elegí un día y pedí tu vianda.
-          </div>
-        {:else}
-          <div class="list-group list-group-flush">
-            {#each misPedidos as p (p.fecha)}
-              <button
-                type="button"
-                class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-2"
-                class:active-dia={p.fecha === seleccionada}
-                onclick={() => elegirDia(p.fecha)}
-              >
-                <span class="dia-chip text-capitalize">{p.fecha === hoy ? 'Hoy' : textoDia(p.fecha).corto}</span>
-                <span class="flex-grow-1 min-w-0">
-                  <span class="d-block text-truncate small fw-semibold">{p.plato}</span>
-                  <span class="d-block small text-secondary">
-                    {p.cantidad} vianda{p.cantidad > 1 ? 's' : ''} · {pesos(p.importe)}
-                  </span>
-                </span>
-                {#if p.estado === 'entregado'}
-                  <i class="bi bi-check-circle-fill text-success" title="Entregado"></i>
-                {:else}
-                  <i class="bi bi-chevron-right text-secondary small"></i>
-                {/if}
-              </button>
-            {/each}
-          </div>
-        {/if}
-      </div>
+      <ProximosPedidos pedidos={misPedidos} {seleccionada} {hoy} onElegirDia={elegirDia} />
     </div>
 
     <!-- columna derecha: menú de la semana e info del local -->
     <div class="area-der d-grid gap-4 align-content-start">
       {#if menus.length}
-        <div class="card">
-          <div class="card-header py-3"><i class="bi bi-journal-text me-2 text-primary"></i>Menú de la semana</div>
-          <div class="list-group list-group-flush">
-            {#each menus as m (m.fecha)}
-              <button
-                type="button"
-                class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-2"
-                class:active-dia={m.fecha === seleccionada}
-                onclick={() => elegirDia(m.fecha)}
-              >
-                {#if fotos[m.descripcion]}
-                  <img class="mini" src={fotos[m.descripcion]} alt="" width="40" height="40" loading="lazy" decoding="async" />
-                {:else}
-                  <span class="mini sin-foto"><i class="bi bi-egg-fried"></i></span>
-                {/if}
-                <span class="flex-grow-1 min-w-0">
-                  <span class="d-block small text-secondary text-capitalize">
-                    {m.fecha === hoy ? 'Hoy' : textoDia(m.fecha).largo}
-                  </span>
-                  <span class="d-block text-truncate small fw-semibold">{m.descripcion}</span>
-                </span>
-                {#if pedidos[m.fecha]}
-                  <i class="bi bi-check-circle-fill text-success" title="Ya pediste"></i>
-                {/if}
-              </button>
-            {/each}
-          </div>
-        </div>
+        <MenuSemana {menus} {fotos} {pedidos} {seleccionada} {hoy} onElegirDia={elegirDia} />
       {/if}
-
-      <div class="card">
-        <div class="card-header py-3"><i class="bi bi-shop me-2 text-primary"></i>Info del local</div>
-        <ul class="list-group list-group-flush small">
-          {#if horario}
-            <li class="list-group-item d-flex gap-2">
-              <i class="bi bi-clock text-primary"></i>
-              <span>
-                Pedidos para hoy de <strong>{horaCorta(horario.desde)} a {horaCorta(horario.hasta)} hs</strong>.
-                Para otros días, cuando quieras.
-              </span>
-            </li>
-          {/if}
-          <li class="list-group-item d-flex gap-2">
-            <i class="bi bi-truck text-primary"></i>
-            <span>Entregas de <strong>lunes a viernes</strong>.</span>
-          </li>
-          <li class="list-group-item d-flex gap-2">
-            <i class="bi bi-tag text-primary"></i>
-            <span>Vianda: <strong>{pesos(precioActual)}</strong></span>
-          </li>
-        </ul>
-        {#if whatsapp}
-          <div class="card-body pt-2">
-            <a
-              class="btn btn-success w-100"
-              href="https://wa.me/{whatsapp}?text={encodeURIComponent(`Hola, soy ${perfil.nombre} ${perfil.apellido ?? ''}. Tengo una consulta sobre mi vianda.`)}"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <i class="bi bi-whatsapp me-2"></i>Escribinos por WhatsApp
-            </a>
-          </div>
-        {/if}
-      </div>
+      <InfoLocal {horario} precio={precioActual} {whatsapp} {perfil} />
     </div>
   {/if}
 </div>
@@ -446,52 +254,9 @@
     .area-izq { margin-top: 5.25rem; }
   }
 
-  .active-dia {
-    background: var(--bs-primary-bg-subtle);
-    box-shadow: inset 3px 0 0 var(--bs-primary);
-  }
-  .dia-chip {
-    flex-shrink: 0;
-    min-width: 3.4rem;
-    padding: .15rem .45rem;
-    border-radius: 99px;
-    text-align: center;
-    font-size: .75rem;
-    font-weight: 700;
-    background: var(--bs-secondary-bg);
-  }
-  .mini {
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-    border-radius: 8px;
-    object-fit: cover;
-  }
-  .sin-foto {
-    display: grid;
-    place-items: center;
-    background: var(--bs-primary-bg-subtle);
-    color: var(--bs-primary);
-  }
-  .min-w-0 { min-width: 0; }
-
-  .dias { scrollbar-width: thin; }
-
-  .foto {
-    width: 100%;
-    height: 220px;
-    object-fit: cover;
-  }
-
-  .plato {
-    height: 150px;
-    background: var(--vy-plato);
-    color: #e8590c;
-    font-size: 4.5rem;
-  }
-
   /* ---------- Pantallas bajas ---------- */
   /* mismo corte que en app.css; !important porque si no ganan p-4, gap-4 y compañía */
+  /* :global porque esas piezas ahora están en los componentes hijos */
   @media (min-width: 992px) and (max-height: 820px) {
     .cliente { gap: 1rem 1.5rem; }
     /* la columna lateral arranca a la altura del saludo */
@@ -500,18 +265,18 @@
     .area-der { gap: 1rem !important; }
 
     .saludo { margin-bottom: .75rem !important; }
-    .foto { height: 150px; }
-    .cuerpo-pedido { padding: 1rem 1.25rem !important; }
-    .fila-cantidad {
+    .cliente :global(.foto) { height: 150px; }
+    .cliente :global(.cuerpo-pedido) { padding: 1rem 1.25rem !important; }
+    .cliente :global(.fila-cantidad) {
       margin-top: .75rem !important;
       margin-bottom: .75rem !important;
     }
 
-    .card-header {
+    .cliente :global(.card-header) {
       padding-top: .6rem !important;
       padding-bottom: .6rem !important;
     }
-    .list-group-item {
+    .cliente :global(.list-group-item) {
       padding-top: .4rem !important;
       padding-bottom: .4rem !important;
     }
