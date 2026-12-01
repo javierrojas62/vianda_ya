@@ -35,7 +35,10 @@
   const desde = sumarDias(fechaHoy, -119) // últimos 4 meses
 
   // $state.raw: la lista es grande y solo se reemplaza entera, no hace falta proxy profundo
-  let pedidos = $state.raw([])
+  let pedidos = $state.raw([]) // solo pedidos web (mejores clientes y ticket promedio)
+  let mostrador = $state.raw([]) // ventas de mostrador (sin cliente)
+  // Todo lo vendido, web + mostrador: ventas, viandas, gráfico, platos, promedios y predicción
+  let ventas = $derived([...pedidos, ...mostrador])
   let menus = $state.raw({})
   let stocks = $state.raw({}) // { 'AAAA-MM-DD': stock } (solo los días con límite)
   let cargando = $state(true)
@@ -43,17 +46,11 @@
   let error = $state('')
 
   // Supabase devuelve como máximo 1000 filas por consulta: pedimos de a páginas
-  async function traerPedidos() {
+  async function traerPaginado(consulta) {
     const todos = []
     const tam = 1000
     for (let inicio = 0; ; inicio += tam) {
-      const { data, error: err } = await supabase
-        .from('pedidos')
-        .select('fecha, cantidad, precio_unitario, cliente_id, perfiles(nombre, apellido)')
-        .gte('fecha', desde)
-        .neq('estado', 'cancelado')
-        .order('fecha')
-        .range(inicio, inicio + tam - 1)
+      const { data, error: err } = await consulta().range(inicio, inicio + tam - 1)
       if (err) throw err
       todos.push(...data)
       if (data.length < tam) break
@@ -63,8 +60,23 @@
 
   async function cargar() {
     try {
-      const [p, m, pl] = await Promise.all([
-        traerPedidos(),
+      const [p, vm, m, pl] = await Promise.all([
+        traerPaginado(() =>
+          supabase
+            .from('pedidos')
+            .select('fecha, cantidad, precio_unitario, cliente_id, perfiles(nombre, apellido)')
+            .gte('fecha', desde)
+            .neq('estado', 'cancelado')
+            .order('fecha')
+        ),
+        traerPaginado(() =>
+          supabase
+            .from('ventas_mostrador')
+            .select('fecha, cantidad, precio_unitario')
+            .gte('fecha', desde)
+            .order('fecha')
+            .order('id')
+        ),
         supabase.from('menu_dia').select('fecha, descripcion, stock').gte('fecha', desde),
         supabase.from('platos').select('nombre, imagen')
       ])
@@ -72,6 +84,7 @@
       for (const plato of pl.data ?? []) if (plato.imagen) f[plato.nombre] = urlImagen(supabase, plato.imagen)
       fotos = f
       pedidos = p.map((x) => ({ ...x, importe: x.cantidad * Number(x.precio_unitario) }))
+      mostrador = vm.map((x) => ({ ...x, importe: x.cantidad * Number(x.precio_unitario) }))
       const mapa = {}
       const st = {}
       for (const fila of m.data ?? []) {
@@ -116,23 +129,26 @@
 
   // ---------- Tarjetas (valor + comparación con el período anterior) ----------
   let kpis = $derived.by(() => {
-    const semana = pedidos.filter((p) => p.fecha >= lunesHoy)
+    const semana = ventas.filter((p) => p.fecha >= lunesHoy)
     // los mismos días de la semana pasada, para comparar parejo
-    const pasada = pedidos.filter(
+    const pasada = ventas.filter(
       (p) => p.fecha >= sumarDias(lunesHoy, -7) && p.fecha <= sumarDias(fechaHoy, -7)
     )
-    const mes = pedidos.filter((p) => p.fecha.startsWith(mesHoy))
+    const mes = ventas.filter((p) => p.fecha.startsWith(mesHoy))
     // el mes pasado hasta el mismo día (ej: del 1 al 23), para comparar parejo
     const mesPasado = sumarDias(`${mesHoy}-01`, -1).slice(0, 7)
     const tope = `${mesPasado}-${fechaHoy.slice(8)}`
-    const anterior = pedidos.filter((p) => p.fecha.startsWith(mesPasado) && p.fecha <= tope)
+    const anterior = ventas.filter((p) => p.fecha.startsWith(mesPasado) && p.fecha <= tope)
+    // El ticket promedio sigue siendo por pedido web (el mostrador no tiene "pedido")
+    const mesWeb = pedidos.filter((p) => p.fecha.startsWith(mesHoy))
+    const anteriorWeb = pedidos.filter((p) => p.fecha.startsWith(mesPasado) && p.fecha <= tope)
 
     const ventasSemana = sumar(semana, 'importe')
     const ventasMes = sumar(mes, 'importe')
     const ventasAnterior = sumar(anterior, 'importe')
     const viandasMes = sumar(mes, 'cantidad')
-    const ticket = mes.length ? ventasMes / mes.length : 0
-    const ticketAnterior = anterior.length ? ventasAnterior / anterior.length : 0
+    const ticket = mesWeb.length ? sumar(mesWeb, 'importe') / mesWeb.length : 0
+    const ticketAnterior = anteriorWeb.length ? sumar(anteriorWeb, 'importe') / anteriorWeb.length : 0
 
     return {
       ventasSemana,
@@ -152,7 +168,7 @@
     for (let i = 7; i >= 0; i--) {
       const inicio = sumarDias(lunesHoy, -7 * i)
       const fin = sumarDias(inicio, 6)
-      const total = sumar(pedidos.filter((p) => p.fecha >= inicio && p.fecha <= fin), 'importe')
+      const total = sumar(ventas.filter((p) => p.fecha >= inicio && p.fecha <= fin), 'importe')
       lista.push({ etiqueta: fechaCorta(inicio).slice(0, 5), total, actual: i === 0 })
     }
     return lista
@@ -190,10 +206,10 @@
     return [...mapa.values()].sort((a, b) => b.viandas - a.viandas).slice(0, 5)
   })
 
-  // ---------- Platos más pedidos ----------
+  // ---------- Platos más pedidos (web + mostrador: viandas vendidas de cada plato) ----------
   let topPlatos = $derived.by(() => {
     const mapa = new Map()
-    for (const p of pedidos) {
+    for (const p of ventas) {
       const plato = menus[p.fecha]
       if (plato) mapa.set(plato, (mapa.get(plato) ?? 0) + p.cantidad)
     }
@@ -208,7 +224,7 @@
   let porDia = $derived.by(() => {
     const totales = [0, 0, 0, 0, 0]
     const fechas = DIAS.map(() => new Set())
-    for (const p of pedidos) {
+    for (const p of ventas) {
       const ds = diaSemana(p.fecha)
       if (ds >= 1 && ds <= 5) {
         totales[ds - 1] += p.cantidad
@@ -231,7 +247,7 @@
     const anteriores = []
     let f = sumarDias(fecha, -7)
     while (anteriores.length < 4 && f >= desde) {
-      const viandas = sumar(pedidos.filter((p) => p.fecha === f), 'cantidad')
+      const viandas = sumar(ventas.filter((p) => p.fecha === f), 'cantidad')
       if (viandas > 0) anteriores.push({ fecha: f, viandas })
       f = sumarDias(f, -7)
     }
@@ -258,7 +274,7 @@
   <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
 {:else if error}
   <div class="alert alert-danger">{error}</div>
-{:else if pedidos.length === 0}
+{:else if ventas.length === 0}
   <div class="card text-center p-5">
     <i class="bi bi-bar-chart display-4 text-secondary"></i>
     <p class="text-secondary mt-3 mb-0">Todavía no hay pedidos para analizar. Cargá los datos de prueba para ver el panel.</p>
@@ -499,7 +515,10 @@
     </div>
   </div>
 
-  <p class="small text-secondary">Datos de los últimos 4 meses, sin contar pedidos cancelados.</p>
+  <p class="small text-secondary">
+    Datos de los últimos 4 meses, sin contar pedidos cancelados. Las ventas, las viandas, los platos, los promedios
+    y la predicción incluyen las ventas de mostrador; el ticket promedio y los mejores clientes son solo de pedidos web.
+  </p>
 {/if}
 
 <style>

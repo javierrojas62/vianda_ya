@@ -15,6 +15,7 @@
   }
 
   let pedidos = $state([])
+  let ventas = $state([]) // ventas de mostrador del día (sin cliente registrado)
   let menu = $state(null)
   let foto = $state(null) // URL de la foto del plato de hoy
   let fotoDe = '' // nombre del plato de esa foto
@@ -23,17 +24,27 @@
 
   // Totales: se recalculan solos cuando cambia la lista
   let activos = $derived(pedidos.filter((p) => p.estado !== 'cancelado'))
-  let totalViandas = $derived(activos.reduce((s, p) => s + p.cantidad, 0))
+  let viandasMostrador = $derived(ventas.reduce((s, v) => s + v.cantidad, 0))
+  // Viandas del día: pedidos web + mostrador
+  let totalViandas = $derived(activos.reduce((s, p) => s + p.cantidad, 0) + viandasMostrador)
   let pendientes = $derived(
     activos.filter((p) => p.estado === 'pendiente').reduce((s, p) => s + p.cantidad, 0)
   )
+  // Lo de mostrador cuenta como entregado (sale en el momento): Viandas = Por entregar + Entregadas
   let entregadas = $derived(totalViandas - pendientes)
-  // null = el local no puso límite para hoy
+  // null = el local no puso límite para hoy (descuenta web + mostrador)
   let quedan = $derived(menu?.stock == null ? null : Math.max(0, menu.stock - totalViandas))
-  // Cada pedido suma con el precio que tenía cuando se hizo
+  // Cada venta suma con el precio que tenía cuando se hizo
+  let importeMostrador = $derived(ventas.reduce((s, v) => s + v.cantidad * Number(v.precio_unitario), 0))
   let recaudacion = $derived(
-    activos.reduce((s, p) => s + p.cantidad * Number(p.precio_unitario), 0)
+    activos.reduce((s, p) => s + p.cantidad * Number(p.precio_unitario), 0) + importeMostrador
   )
+
+  // ---------- Venta de mostrador (solo hoy) ----------
+  let cantidadMostrador = $state(1)
+  let registrando = $state(false)
+  let errorMostrador = $state('')
+  let maximoMostrador = $derived(quedan === null ? Infinity : quedan)
 
   // Días siguientes con menú (con cuántas viandas lleva pedidas cada uno)
   async function cargarDias() {
@@ -51,22 +62,29 @@
     if (f === fecha) return
     fecha = f
     error = ''
+    errorMostrador = ''
     cargar()
   }
 
   async function cargar() {
     const f = fecha
-    const [p, m] = await Promise.all([
+    const [p, m, v] = await Promise.all([
       supabase
         .from('pedidos')
         .select('id, cantidad, precio_unitario, estado, created_at, perfiles(nombre, apellido, telefono, direccion)')
         .eq('fecha', f)
         .order('created_at'),
-      supabase.from('menu_dia').select('*').eq('fecha', f).maybeSingle()
+      supabase.from('menu_dia').select('*').eq('fecha', f).maybeSingle(),
+      supabase
+        .from('ventas_mostrador')
+        .select('id, cantidad, precio_unitario, created_at')
+        .eq('fecha', f)
+        .order('created_at')
     ])
     if (f !== fecha) return // cambió de día mientras cargaba: esta respuesta ya no sirve
     if (p.error) error = 'No se pudieron cargar los pedidos'
     else pedidos = p.data
+    ventas = v.data ?? [] // si la tabla todavía no existe, el panel sigue andando sin mostrador
     menu = m.data
     if (!menu) {
       foto = null
@@ -92,6 +110,8 @@
         cargar()
         cargarDias() // actualiza el contador de cada día
       })
+      // Ventas de mostrador (también las que registra otra compu del local)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas_mostrador' }, () => cargar())
       .subscribe()
 
     return () => supabase.removeChannel(canal) // limpieza al cambiar de pestaña
@@ -101,6 +121,32 @@
     const { error: err } = await supabase.from('pedidos').update({ estado }).eq('id', pedido.id)
     if (err) error = 'No se pudo actualizar el pedido'
     else pedido.estado = estado
+  }
+
+  async function registrarVenta() {
+    errorMostrador = ''
+    registrando = true
+    // La fecha (hoy en Argentina) y el precio los completa la base
+    const { error: err } = await supabase.from('ventas_mostrador').insert({ cantidad: cantidadMostrador })
+    if (err) {
+      errorMostrador = err.message?.includes('SIN_STOCK')
+        ? 'No quedan suficientes viandas para esa cantidad. Bajá la cantidad y probá de nuevo.'
+        : 'No se pudo registrar la venta. Probá de nuevo.'
+    } else {
+      cantidadMostrador = 1
+    }
+    await cargar() // totales y stock al día (también llega por tiempo real)
+    if (cantidadMostrador > maximoMostrador) cantidadMostrador = Math.max(1, maximoMostrador)
+    registrando = false
+  }
+
+  async function deshacerVenta(v) {
+    const cuantas = `${v.cantidad} vianda${v.cantidad > 1 ? 's' : ''}`
+    if (!confirm(`¿Deshacer la venta de mostrador de ${cuantas} de las ${hora(v.created_at)}?`)) return
+    errorMostrador = ''
+    const { error: err } = await supabase.from('ventas_mostrador').delete().eq('id', v.id)
+    if (err) errorMostrador = 'No se pudo deshacer la venta.'
+    else ventas = ventas.filter((x) => x.id !== v.id)
   }
 </script>
 
@@ -173,7 +219,10 @@
     <div class="col-6 col-lg-3">
       <div class="card h-100"><div class="card-body d-flex gap-3 align-items-center">
         <div class="icono-kpi bg-primary-subtle text-primary"><i class="bi bi-basket2"></i></div>
-        <div class="min-w-0"><div class="small text-secondary">Viandas</div><div class="fs-4 fw-bold">{totalViandas}</div></div>
+        <div class="min-w-0">
+          <div class="small text-secondary">Viandas</div><div class="fs-4 fw-bold">{totalViandas}</div>
+          {#if viandasMostrador}<div class="small text-secondary">incluye {viandasMostrador} de mostrador</div>{/if}
+        </div>
       </div></div>
     </div>
     <div class="col-6 col-lg-3">
@@ -191,12 +240,58 @@
     <div class="col-6 col-lg-3">
       <div class="card h-100"><div class="card-body d-flex gap-3 align-items-center">
         <div class="icono-kpi bg-info-subtle text-info-emphasis"><i class="bi bi-cash-stack"></i></div>
-        <div class="min-w-0"><div class="small text-secondary">{esHoy ? 'Total del día' : 'Total previsto'}</div><div class="fw-bold monto-kpi">{pesos(recaudacion)}</div></div>
+        <div class="min-w-0"><div class="small text-secondary">{esHoy ? 'Total del día' : 'Total previsto'}</div><div class="fw-bold monto-kpi">{pesos(recaudacion)}</div>
+          {#if importeMostrador}<div class="small text-secondary">incluye {pesos(importeMostrador)} de mostrador</div>{/if}
+        </div>
       </div></div>
     </div>
   </div>
 
   {#if error}<div class="alert alert-danger">{error}</div>{/if}
+
+  {#if esHoy && menu}
+    <!-- Venta de mostrador: viandas que salen sin cliente registrado -->
+    <div class="card mb-4">
+      <div class="card-header py-3"><i class="bi bi-shop me-2 text-primary"></i>Venta de mostrador</div>
+      <div class="card-body d-flex flex-wrap align-items-center gap-3">
+        {#if quedan === 0}
+          <span class="text-secondary"><i class="bi bi-x-circle me-1"></i>No quedan viandas para vender hoy.</span>
+        {:else}
+          <div class="btn-group" role="group" aria-label="Cantidad">
+            <button class="btn btn-outline-secondary" onclick={() => cantidadMostrador--} disabled={cantidadMostrador <= 1} aria-label="Restar">
+              <i class="bi bi-dash-lg"></i>
+            </button>
+            <span class="btn btn-outline-secondary text-body bg-surface fw-bold px-4 pe-none">{cantidadMostrador}</span>
+            <button class="btn btn-outline-secondary" onclick={() => cantidadMostrador++} disabled={cantidadMostrador >= maximoMostrador} aria-label="Sumar">
+              <i class="bi bi-plus-lg"></i>
+            </button>
+          </div>
+          <button class="btn btn-primary" onclick={registrarVenta} disabled={registrando || cantidadMostrador > maximoMostrador}>
+            {#if registrando}
+              <span class="spinner-border spinner-border-sm me-2"></span>Registrando...
+            {:else}
+              <i class="bi bi-cash-coin me-2"></i>Registrar venta
+            {/if}
+          </button>
+        {/if}
+      </div>
+      {#if errorMostrador}<div class="alert alert-danger py-2 mx-3 mb-3">{errorMostrador}</div>{/if}
+      {#if ventas.length}
+        <ul class="list-group list-group-flush">
+          {#each ventas as v (v.id)}
+            <li class="list-group-item d-flex align-items-center gap-3">
+              <span class="text-secondary">{hora(v.created_at)}</span>
+              <span class="fw-semibold">{v.cantidad} vianda{v.cantidad > 1 ? 's' : ''}</span>
+              <span class="ms-auto text-nowrap">{pesos(v.cantidad * Number(v.precio_unitario))}</span>
+              <button class="btn btn-sm btn-outline-secondary" onclick={() => deshacerVenta(v)}>
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Deshacer
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
 
   <div class="card">
     <div class="card-header py-3">Pedidos <span class="badge rounded-pill bg-body-secondary text-body ms-1">{pedidos.length}</span></div>

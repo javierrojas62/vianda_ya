@@ -1,102 +1,105 @@
 # ViandaYa
 
-Aplicación web para que un local de comidas reciba los pedidos de viandas del día. Los clientes ven el menú y piden en dos clics; el local gestiona los pedidos, el menú, los clientes y ve estadísticas de ventas.
+App web para que un local de comidas reciba los pedidos de viandas sin depender del WhatsApp ni del cuaderno.
+Los clientes ven el menú y piden en dos clics; el local ve los pedidos en tiempo real, controla el stock y sabe cuánto cocinar.
 
-Hecha con **Svelte 5 + Vite**, **Bootstrap 5** y **Supabase** (autenticación, base de datos y tiempo real).
+## Demo en vivo
+
+👉 **[viendaya.vercel.app](https://viendaya.vercel.app/)**
 
 ## Funcionalidades
 
 ### Cliente
 
-- Registro con nombre, apellido, teléfono y dirección de entrega, e ingreso con mail y contraseña.
-- La cuenta queda **en revisión** hasta que el local la aprueba.
-- Ve el menú del día y su precio, elige la cantidad y hace el pedido.
-- Puede cambiar la cantidad o cancelar el pedido mientras esté *pendiente*. Si ya pidió, se respeta el precio con el que hizo el pedido.
+- **Registro** con nombre, apellido, teléfono y dirección; la cuenta queda **en revisión** hasta que el local la aprueba.
+- **Menú del día** con foto del plato, precio y viandas disponibles.
+- **Pedidos anticipados**: puede pedir para hoy o para cualquier día que ya tenga menú cargado.
+- **Stock en tiempo real**: ve cuántas viandas quedan; si se agotan, no se puede pedir.
+- **Horario de pedidos**: los pedidos para hoy se aceptan solo dentro del horario del local (para otros días, cuando quiera).
+- Puede **cambiar la cantidad o cancelar** su pedido mientras esté pendiente (si es para hoy, dentro del horario). Se respeta el precio con el que pidió.
+- **Próximos pedidos** y **menú de la semana** a mano, e info del local con botón para **escribir por WhatsApp**.
+- **Olvidé mi contraseña** (link por mail) y cambio de contraseña pidiendo la actual.
 
 ### Local
 
-El panel del local tiene cuatro pestañas:
+El panel tiene cuatro pestañas:
 
-- **Pedidos de hoy**: lista de pedidos con hora, cliente, dirección y teléfono; totales de viandas (pendientes y entregadas) y recaudación. Se actualiza en **tiempo real** cuando un cliente pide, modifica o cancela. Permite marcar pedidos como entregados.
-- **Menú**: precio de la vianda, catálogo de platos (activar/desactivar, agregar nuevos) y asignación del plato para los próximos 10 días hábiles.
-- **Clientes**: búsqueda, aprobación/desaprobación de cuentas y edición de datos. Los clientes sin aprobar aparecen primero.
-- **Estadísticas** (últimos 4 meses): ventas de la semana con variación respecto a la anterior, ventas y viandas del mes, ticket promedio, sugerencia de cuántas viandas cocinar según el promedio del mismo día de la semana, gráfico de ventas de las últimas 8 semanas, mejores clientes y platos más pedidos.
+- **Pedidos**: pedidos del día con hora, cliente, dirección y teléfono, actualizados en **tiempo real**. Marca pedidos como entregados, muestra viandas, pendientes, entregadas, recaudación y cuántas quedan. También deja mirar los pedidos anticipados de los próximos días.
+  - **Venta de mostrador**: registra las viandas que salen sin cliente registrado; descuentan stock y suman a la recaudación (se pueden deshacer).
+- **Menú**: precio de la vianda, horario de pedidos, WhatsApp del local, catálogo de platos (con **foto**, renombrar, activar/desactivar, borrar) y plato y **stock** de los próximos 10 días hábiles.
+- **Clientes**: búsqueda, aprobación o bloqueo de cuentas, edición de datos y **cambio de contraseña de un cliente** (clave generada al azar o mail para que la elija él).
+- **Estadísticas** (últimos 4 meses): ventas de la semana y del mes con variación, viandas del mes, ticket promedio, gráfico de las últimas 8 semanas, mejores clientes, platos más vendidos, promedio por día de la semana y **predicción** de cuántas viandas cocinar el próximo día hábil (avisa si el stock cargado queda corto).
 
-## Requisitos
+### Para todos
 
-- Node.js 20 o superior
-- Un proyecto de [Supabase](https://supabase.com/)
+- **Modo claro y oscuro** (se recuerda la elección).
+- **Diseño adaptable**: celular, tablet, notebook y monitor grande.
+- **Cierre de sesión por inactividad**: 5 minutos para clientes y 8 horas para el local.
+- Indicador de **conexión con Supabase** en la barra superior.
+- Pantalla de bienvenida con el logo animado (se saltea tocando, y no se muestra si el sistema pide reducir movimiento).
+- Accesibilidad: contraste AA, foco visible y navegación con teclado.
 
-## Instalación y uso
+## Stack tecnológico
+
+- **[Svelte 5](https://svelte.dev/)** (runes) + **[Vite](https://vite.dev/)**
+- **[Bootstrap 5](https://getbootstrap.com/)** + **[Bootstrap Icons](https://icons.getbootstrap.com/)**
+- **[Supabase](https://supabase.com/)**: PostgreSQL, Auth, Realtime, Storage y Edge Functions
+- **Liquid Glass Logo** de ReactDrops: motor WebGL2 de la intro. Es código de terceros, con su licencia al principio de cada archivo en `src/lib/liquid-glass/`.
+- Deploy en **[Vercel](https://vercel.com/)**
+
+## Seguridad
+
+- **RLS** en todas las tablas: el cliente solo ve y modifica sus pedidos; el local accede a todo.
+- Las reglas de negocio se validan **en la base con triggers** (stock, horario, precio), no solo en la pantalla.
+- Sesión con **JWT de corta duración** que Supabase renueva, más **cierre por inactividad** del lado de la app.
+- La clave `service_role` se usa **solo dentro de la Edge Function** que cambia contraseñas; nunca llega al navegador.
+
+## Cómo correrlo
+
+Necesitás **Node.js 20 o superior** y un **proyecto de Supabase propio**, configurado como se explica en [docs/supabase.md](docs/supabase.md).
 
 ```bash
 npm install
 ```
 
-Crear el archivo `.env.local` en la raíz con los datos del proyecto de Supabase (Vite solo expone las variables que empiezan con `VITE_`):
+Creá `.env.local` en la raíz (está en `.gitignore`):
 
 ```env
 VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
 VITE_SUPABASE_ANON_KEY=tu-anon-key
 ```
 
-> El archivo `.env.local` está en `.gitignore`, no se sube al repositorio.
-
-Scripts disponibles:
-
-| Comando           | Descripción                                   |
-| ----------------- | --------------------------------------------- |
-| `npm run dev`     | Servidor de desarrollo con recarga en caliente |
-| `npm run build`   | Genera la versión de producción en `dist/`     |
-| `npm run preview` | Sirve localmente la versión de producción      |
-
-## Base de datos (Supabase)
-
-La app usa estas tablas del esquema `public`:
-
-| Tabla      | Uso                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| `perfiles` | Datos de cada usuario (`nombre`, `apellido`, `telefono`, `direccion`, `rol`, `aprobado`). `rol` es `cliente` o `local`. |
-| `platos`   | Catálogo de platos del local (`nombre`, `activo`, `imagen`). `imagen` es la ruta de la foto en el bucket `platos`. |
-| `menu_dia` | Plato de cada día (`fecha` única, `descripcion`, `stock`). `stock` vacío = sin límite.       |
-| `pedidos`  | Pedidos (`cliente_id`, `fecha`, `cantidad`, `precio_unitario`, `estado`, `created_at`). `estado`: `pendiente`, `entregado` o `cancelado`. |
-| `ajustes`  | Configuración general, fila `id = 1` con `precio_vianda`, `hora_desde` y `hora_hasta` (horario de pedidos). |
-
-Además se necesita:
-
-- Un **trigger** que cree la fila en `perfiles` al registrarse un usuario, tomando los datos enviados en `options.data` del `signUp`.
-- Que `pedidos` complete `fecha` y `precio_unitario` por defecto al insertar (el cliente solo envía `cliente_id` y `cantidad`).
-- **Realtime** habilitado en la tabla `pedidos` para que el panel del local se actualice solo.
-- El **stock diario**: correr [`supabase/stock.sql`](supabase/stock.sql) en el SQL Editor (agrega la columna, la función `stock_disponible` y el trigger que rechaza pedidos sin stock).
-- **Fotos, edición de platos y horario**: correr [`supabase/platos_y_horario.sql`](supabase/platos_y_horario.sql) (crea el bucket `platos`, sus permisos, y los triggers que actualizan menús al renombrar, impiden borrar platos en uso y rechazan pedidos fuera de horario).
-- **Pedidos anticipados**: correr [`supabase/pedidos_anticipados.sql`](supabase/pedidos_anticipados.sql) (permite pedir para hoy o días futuros con menú; el horario solo limita los pedidos del día).
-- **WhatsApp del local**: correr [`supabase/whatsapp.sql`](supabase/whatsapp.sql) (agrega `ajustes.whatsapp`, que se carga desde la pestaña Menú).
-- **Cambiar la contraseña de un cliente** (pestaña Clientes): deployar la Edge Function con `supabase functions deploy cambiar-clave-cliente` y revisar que la **Site URL** en *Authentication → URL Configuration* sea la dirección de la app, porque el mail de "elegí tu contraseña" vuelve ahí.
-- Políticas **RLS** acordes a cada rol (el cliente solo ve y modifica sus pedidos; el local accede a todo).
-
-Las fechas se manejan en formato `AAAA-MM-DD` con la zona horaria de Argentina (`America/Argentina/San_Juan`).
+```bash
+npm run dev       # desarrollo en http://localhost:5173
+npm run build     # versión de producción en dist/
+npm run preview   # sirve dist/ localmente
+```
 
 ## Estructura del proyecto
 
 ```
-src/
-├── main.js                 # Punto de entrada: monta la app e importa Bootstrap
-├── App.svelte              # Barra superior, sesión y ruteo según el rol
-├── app.css                 # Estilos globales
-└── lib/
-    ├── supabase.js         # Cliente de Supabase
-    ├── utils.js            # Fechas y formato de moneda (ARS)
-    ├── Auth.svelte         # Ingreso y registro
-    ├── Cliente.svelte      # Vista del cliente: menú del día y pedido
-    ├── Local.svelte        # Panel del local con pestañas
-    ├── PedidosHoy.svelte   # Pedidos del día en tiempo real
-    ├── MenuDia.svelte      # Precio, platos y menú de los próximos días
-    ├── Clientes.svelte     # Aprobación y edición de clientes
-    ├── Intro.svelte        # Pantalla de bienvenida con el logo animado
-    ├── liquid-glass/       # Motor WebGL del efecto "Liquid Glass Logo" de ReactDrops (licencia en cada archivo)
-    └── Estadisticas.svelte # Indicadores y gráficos de ventas
+├── docs/
+│   ├── supabase.md             # Configuración de la base: tablas, triggers, RLS, Edge Function
+│   └── capturas/               # Imágenes del README
+├── public/                     # Logo, favicon y robots.txt
+├── index.html                  # Aplica el tema guardado antes de dibujar (sin parpadeo)
+└── src/
+    ├── main.js                 # Punto de entrada: monta la app e importa Bootstrap
+    ├── App.svelte              # Barra superior, sesión, tema, inactividad y ruteo según el rol
+    ├── app.css                 # Tema sobre Bootstrap (paleta, modo oscuro, accesibilidad)
+    └── lib/
+        ├── supabase.js         # Cliente de Supabase
+        ├── utils.js            # Fechas, moneda (ARS), horas y fotos
+        ├── inactividad.js      # Cierre de sesión por inactividad
+        ├── Auth.svelte         # Ingreso, registro y "olvidé mi contraseña"
+        ├── CambiarClave.svelte # Cambio de contraseña (y la nueva al volver del mail)
+        ├── EstadoConexion.svelte # Indicador de conexión con Supabase
+        ├── Intro.svelte        # Pantalla de bienvenida con el logo animado
+        ├── Cliente.svelte      # Vista del cliente: menú, pedido y próximos pedidos
+        ├── Local.svelte        # Panel del local con pestañas
+        ├── PedidosHoy.svelte   # Pedidos del día en tiempo real y venta de mostrador
+        ├── MenuDia.svelte      # Precio, horario, WhatsApp, platos y menú de los próximos días
+        ├── Clientes.svelte     # Aprobación, edición y contraseña de clientes
+        ├── Estadisticas.svelte # Indicadores, gráficos y predicción
+        └── liquid-glass/       # Motor WebGL2 del "Liquid Glass Logo" de ReactDrops (licencia en cada archivo)
 ```
-
-## Entorno recomendado
-
-[VS Code](https://code.visualstudio.com/) con la extensión oficial de [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).

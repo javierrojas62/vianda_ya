@@ -29,16 +29,6 @@
   let precioActual = $state(0)
   let whatsapp = $state('') // número del local (solo dígitos), si lo cargó
 
-  // ---------- "Tu mes": pedidos del mes actual (incluye los ya pedidos para días que vienen) ----------
-  const inicioMes = `${hoy.slice(0, 7)}-01`
-  const nombreMes = new Date().toLocaleDateString('es-AR', { month: 'long', timeZone: 'America/Argentina/San_Juan' })
-  let delMes = $state([])
-  let resumenMes = $derived({
-    viandas: delMes.reduce((s, p) => s + p.cantidad, 0),
-    gastado: delMes.reduce((s, p) => s + p.cantidad * Number(p.precio_unitario), 0),
-    dias: delMes.length
-  })
-
   // ---------- "Mis pedidos": los de hoy en adelante, en orden ----------
   let misPedidos = $derived(
     Object.values(pedidos)
@@ -50,10 +40,6 @@
         importe: p.cantidad * Number(p.precio_unitario)
       }))
   )
-  let totalPendiente = $derived({
-    viandas: misPedidos.reduce((s, p) => s + p.cantidad, 0),
-    importe: misPedidos.reduce((s, p) => s + p.importe, 0)
-  })
 
   let seleccionada = $state(null) // fecha elegida en los chips
   let cantidad = $state(1)
@@ -106,7 +92,6 @@
     precioActual = Number(a.data?.precio_vianda ?? 0)
     if (a.data?.hora_desde) horario = { desde: a.data.hora_desde, hasta: a.data.hora_hasta }
     whatsapp = (a.data?.whatsapp ?? '').replace(/\D/g, '')
-    cargarMes()
 
     // Fotos de todos los platos del menú, en una sola consulta
     const nombres = [...new Set(menus.map((x) => x.descripcion))]
@@ -121,19 +106,6 @@
     const guardado = sessionStorage.getItem('vy_dia')
     if (menus.length) await elegirDia(menus.some((m) => m.fecha === guardado) ? guardado : menus[0].fecha)
     cargando = false
-  }
-
-  async function cargarMes() {
-    const [a, m] = hoy.slice(0, 7).split('-').map(Number)
-    const inicioSiguiente = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10)
-    const { data } = await supabase
-      .from('pedidos')
-      .select('fecha, cantidad, precio_unitario')
-      .eq('cliente_id', perfil.id)
-      .gte('fecha', inicioMes)
-      .lt('fecha', inicioSiguiente)
-      .neq('estado', 'cancelado')
-    delMes = data ?? []
   }
 
   async function elegirDia(fecha) {
@@ -178,7 +150,6 @@
     } else {
       mensaje = pedido ? 'Pedido actualizado' : '¡Listo! Tu pedido quedó registrado.'
       pedidos[fecha] = data
-      cargarMes()
     }
     await cargarStock()
     if (cantidad > maximo) cantidad = Math.max(1, maximo)
@@ -202,21 +173,21 @@
       cantidad = 1
       mensaje = 'Pedido cancelado'
       cargarStock()
-      cargarMes()
     }
   }
 </script>
 
 <!--
   Distribución responsiva (ver estilos .cliente):
-  - Celular/tablet: una columna → pedido, mis pedidos, tu mes, menú de la semana, info.
-  - Compu (≥ 992px): pedido a la izquierda; a la derecha, mis pedidos, tu mes, menú e info.
-  - Pantalla grande (≥ 1200px): 3 columnas → mis pedidos | pedido | menú de la semana.
+  - Celular/tablet: una columna → pedido, próximos pedidos, menú de la semana, info.
+  - Compu (≥ 992px): 2 columnas → pedido a la izquierda (ancha); a la derecha,
+    próximos pedidos, menú de la semana e info del local.
+  - Pantallas bajas (notebooks HD): modo compacto, ver el final de <style>.
 -->
 <div class="cliente">
   <section class="area-pedido">
     <p class="text-secondary mb-1">{fechaTexto}</p>
-    <h1 class="h3 fw-bold mb-4">Hola, {perfil.nombre}</h1>
+    <h1 class="saludo h3 fw-bold mb-4">Hola, {perfil.nombre}</h1>
 
     {#if cargando}
       <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
@@ -255,7 +226,7 @@
           </div>
         {/if}
 
-        <div class="card-body p-4">
+        <div class="cuerpo-pedido card-body p-4">
           <div class="d-flex flex-wrap gap-2 mb-2">
             <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">
               {esHoy ? 'Menú de hoy' : `Menú del ${dia.largo}`}
@@ -315,19 +286,8 @@
               <strong>Se agotaron las viandas de {dia.largo}.</strong>
             </div>
           {:else}
-            {#if pedido}
-              <div class="alert alert-info py-2 small">
-                <i class="bi bi-info-circle me-1"></i>
-                Ya pediste {pedido.cantidad}.
-                {#if horario}
-                  Podés cambiarlo hasta las {horaCorta(horario.hasta)} hs {esHoy ? 'de hoy' : `del ${dia.largo}`}.
-                {:else}
-                  Podés cambiar la cantidad hasta que salga tu pedido.
-                {/if}
-              </div>
-            {/if}
 
-            <div class="d-flex align-items-center justify-content-between my-4">
+            <div class="fila-cantidad d-flex align-items-center justify-content-between my-4">
               <span class="fw-semibold">Cantidad</span>
               <div class="btn-group" role="group">
                 <button class="btn btn-outline-secondary" onclick={() => cantidad--} disabled={cantidad <= 1} aria-label="Restar">
@@ -372,7 +332,7 @@
   </section>
 
   {#if !cargando}
-    <!-- ===== Columna izquierda: Mis pedidos + Tu mes ===== -->
+    <!-- ===== Columna lateral (arriba): Próximos pedidos ===== -->
     <div class="area-izq d-grid gap-4 align-content-start">
       <div class="card">
         <div class="card-header py-3"><i class="bi bi-bag-check me-2 text-primary"></i>Próximos pedidos</div>
@@ -404,40 +364,11 @@
               </button>
             {/each}
           </div>
-          {#if misPedidos.length > 1}
-            <div class="card-footer d-flex justify-content-between small fw-semibold">
-              <span>Total: {totalPendiente.viandas} viandas</span>
-              <span>{pesos(totalPendiente.importe)}</span>
-            </div>
-          {/if}
         {/if}
-      </div>
-
-      <div class="card">
-        <div class="card-header py-3"><i class="bi bi-calendar-heart me-2 text-primary"></i>Tu {nombreMes}</div>
-        <div class="card-body">
-          {#if resumenMes.viandas === 0}
-            <p class="small text-secondary mb-0">Este mes todavía no pediste viandas.</p>
-          {:else}
-            <div class="d-flex gap-3">
-              <div class="flex-fill">
-                <div class="small text-secondary">Viandas</div>
-                <div class="fs-3 fw-bold lh-1">{resumenMes.viandas}</div>
-              </div>
-              <div class="flex-fill">
-                <div class="small text-secondary">Total</div>
-                <div class="fs-5 fw-bold">{pesos(resumenMes.gastado)}</div>
-              </div>
-            </div>
-            <p class="small text-secondary mb-0 mt-2">
-              En {resumenMes.dias} día{resumenMes.dias > 1 ? 's' : ''}, contando los que ya pediste para este mes.
-            </p>
-          {/if}
-        </div>
       </div>
     </div>
 
-    <!-- ===== Columna derecha: Menú de la semana + Info del local ===== -->
+    <!-- ===== Columna lateral (abajo): Menú de la semana + Info del local ===== -->
     <div class="area-der d-grid gap-4 align-content-start">
       {#if menus.length}
         <div class="card">
@@ -538,17 +469,6 @@
     .area-izq { margin-top: 5.25rem; }
   }
 
-  /* Pantalla grande: tres columnas */
-  @media (min-width: 1200px) {
-    .cliente {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
-      grid-template-rows: auto;
-      grid-template-areas: 'izq pedido der';
-    }
-    /* las columnas laterales arrancan a la altura de la tarjeta, no del saludo */
-    .area-izq, .area-der { margin-top: 5.25rem; }
-  }
-
   /* Día elegido en las listas laterales */
   .active-dia {
     background: var(--bs-primary-bg-subtle);
@@ -592,5 +512,37 @@
     background: var(--vy-plato);
     color: #e8590c;
     font-size: 4.5rem;
+  }
+
+  /* ---------- Modo compacto para pantallas bajas ----------
+     max-height: 820px cubre las notebooks HD: 1280×720, 1366×768 y 1280×800
+     (el alto útil es todavía menor por la barra del navegador). En Full HD
+     (1920×1080) el alto supera los 820px y no se aplica; en celular tampoco,
+     porque exige min-width: 992px.
+     Se usa !important porque las utilidades de Bootstrap (p-4, my-4, py-3,
+     gap-4) ya lo traen y si no, ganarían. */
+  @media (min-width: 992px) and (max-height: 820px) {
+    .cliente { gap: 1rem 1.5rem; }
+    /* la columna lateral arranca a la altura del saludo */
+    .area-izq { margin-top: 0; }
+    .area-izq,
+    .area-der { gap: 1rem !important; }
+
+    .saludo { margin-bottom: .75rem !important; }
+    .foto { height: 150px; }
+    .cuerpo-pedido { padding: 1rem 1.25rem !important; }
+    .fila-cantidad {
+      margin-top: .75rem !important;
+      margin-bottom: .75rem !important;
+    }
+
+    .card-header {
+      padding-top: .6rem !important;
+      padding-bottom: .6rem !important;
+    }
+    .list-group-item {
+      padding-top: .4rem !important;
+      padding-bottom: .4rem !important;
+    }
   }
 </style>
