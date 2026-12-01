@@ -1,5 +1,6 @@
 <script>
   import { supabase } from './supabase.js'
+  import { olvidarActividad } from './inactividad.js'
 
   let modo = $state('login') // 'login', 'registro' o 'recuperar'
 
@@ -31,6 +32,8 @@
     } else if (modo === 'login') {
       const { error: err } = await supabase.auth.signInWithPassword({ email, password })
       if (err) error = 'Mail o contraseña incorrectos'
+      // la cookie de sesión muere al cerrar el navegador, pero la última actividad sigue en localStorage
+      else olvidarActividad()
     } else {
       const { data, error: err } = await supabase.auth.signUp({
         email,

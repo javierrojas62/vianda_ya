@@ -60,6 +60,17 @@
     return () => data.subscription.unsubscribe()
   })
 
+  // link de recuperación con token_hash: con PKCE el ?code= solo anda en el navegador que lo pidió
+  $effect(() => {
+    const params = new URLSearchParams(location.search)
+    const tokenHash = params.get('token_hash')
+    if (!tokenHash || params.get('type') !== 'recovery') return
+    history.replaceState(null, '', location.pathname)
+    supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' }).then(({ error }) => {
+      if (error) avisoSesion = 'El link para cambiar la contraseña venció o ya se usó. Pedí uno nuevo.'
+    })
+  })
+
   $effect(() => {
     if (!session || !perfil) return
     const limite = perfil.rol === 'local' ? LIMITE_LOCAL : LIMITE_CLIENTE
