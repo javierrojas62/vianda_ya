@@ -27,7 +27,7 @@ El panel tiene cuatro pestañas:
 - **Pedidos**: pedidos del día con hora, cliente, dirección y teléfono, actualizados en **tiempo real**. Marca pedidos como entregados, muestra viandas, pendientes, entregadas, recaudación y cuántas quedan. También deja mirar los pedidos anticipados de los próximos días.
   - **Venta de mostrador**: registra las viandas que salen sin cliente registrado; descuentan stock y suman a la recaudación (se pueden deshacer).
 - **Menú**: precio de la vianda, horario de pedidos, WhatsApp del local, catálogo de platos (con **foto**, renombrar, activar/desactivar, borrar) y plato y **stock** de los próximos 10 días hábiles.
-- **Clientes**: búsqueda, aprobación o bloqueo de cuentas, edición de datos y **cambio de contraseña de un cliente** (clave generada al azar o mail para que la elija él).
+- **Clientes**: búsqueda, aprobación o bloqueo de cuentas, edición de datos y **cambio de contraseña de un cliente** (escrita a mano o generada al azar).
 - **Estadísticas** (últimos 4 meses): ventas de la semana y del mes con variación, viandas del mes, ticket promedio, gráfico de las últimas 8 semanas, mejores clientes, platos más vendidos, promedio por día de la semana y **predicción** de cuántas viandas cocinar el próximo día hábil (avisa si el stock cargado queda corto).
 
 ### Para todos

@@ -23,9 +23,7 @@
     CLAVE_CORTA: 'La contraseña tiene que tener al menos 8 caracteres',
     CLAVE_DEBIL: 'La contraseña es muy fácil de adivinar, probá con otra (o tocá Generar)',
     SOLO_LOCAL: 'Solo el local puede cambiar contraseñas',
-    NO_ES_CLIENTE: 'Ese usuario no es un cliente',
-    SIN_MAIL: 'El cliente no tiene un mail cargado',
-    MUCHOS_MAILS: 'Se mandaron demasiados mails seguidos, esperá unos minutos y volvé a probar'
+    NO_ES_CLIENTE: 'Ese usuario no es un cliente'
   }
 
   let lista = $derived(
@@ -124,12 +122,12 @@
   }
 
   // null si falló, el error ya queda en pantalla
-  async function llamarFuncionClave(c, accion) {
+  async function llamarFuncionClave(c) {
     enviandoClave = true
     error = ''
     mensaje = ''
     const { data, error: err } = await supabase.functions.invoke('cambiar-clave-cliente', {
-      body: { clienteId: c.id, accion, clave: accion === 'clave' ? claveNueva : undefined }
+      body: { clienteId: c.id, accion: 'clave', clave: claveNueva }
     })
     enviandoClave = false
     if (!err) return data
@@ -146,17 +144,9 @@
   async function guardarClave(c) {
     if (claveNueva.length < 8) return
     if (!confirm(`¿Cambiar la contraseña de ${c.nombre} ${c.apellido}? La anterior deja de funcionar.`)) return
-    if (await llamarFuncionClave(c, 'clave')) {
+    if (await llamarFuncionClave(c)) {
       cerrarClave()
       mensaje = `Contraseña de ${c.nombre} ${c.apellido} cambiada`
-    }
-  }
-
-  async function mandarMailClave(c) {
-    const data = await llamarFuncionClave(c, 'mail')
-    if (data) {
-      cerrarClave()
-      mensaje = `Le mandamos un mail a ${data.email} para que elija su contraseña`
     }
   }
 </script>
@@ -298,9 +288,6 @@
                   <div class="d-flex flex-wrap gap-2 acciones-clave">
                     <button class="btn btn-sm btn-primary" onclick={() => guardarClave(c)} disabled={claveNueva.length < 8 || enviandoClave}>
                       {#if enviandoClave}<span class="spinner-border spinner-border-sm"></span>{:else}<i class="bi bi-check2 me-1"></i>Guardar contraseña{/if}
-                    </button>
-                    <button class="btn btn-sm btn-outline-primary" onclick={() => mandarMailClave(c)} disabled={enviandoClave}>
-                      <i class="bi bi-envelope me-1"></i>Mandarle un mail para que la elija
                     </button>
                     <button class="btn btn-sm btn-outline-secondary" onclick={cerrarClave} disabled={enviandoClave}>Cancelar</button>
                   </div>
