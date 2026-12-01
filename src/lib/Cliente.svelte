@@ -1,6 +1,7 @@
 <script>
   import { supabase } from './supabase.js'
   import { hoy as fechaDeHoy, pesos, horaActual, horaCorta, urlImagen } from './utils.js'
+  import { textoDia } from './fechas.js'
 
   let { perfil } = $props()
 
@@ -9,17 +10,6 @@
     weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/San_Juan'
   })
   const fechaTexto = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)
-
-  // "2026-11-25" -> { corto: "mié 25", largo: "miércoles 25/11" }
-  function textoDia(f) {
-    const [a, m, d] = f.split('-').map(Number)
-    const fecha = new Date(Date.UTC(a, m - 1, d, 12))
-    const dia = fecha.toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'UTC' })
-    return {
-      corto: `${dia.slice(0, 3)} ${d}/${m}`,
-      largo: f === hoy ? 'hoy' : `${dia} ${d}/${m}`
-    }
-  }
 
   // ---------- Datos ----------
   let menus = $state([]) // menús de hoy en adelante: [{ fecha, descripcion, ... }]
@@ -51,7 +41,7 @@
   let menu = $derived(menus.find((m) => m.fecha === seleccionada) ?? null)
   let pedido = $derived(pedidos[seleccionada] ?? null)
   let esHoy = $derived(seleccionada === hoy)
-  let dia = $derived(seleccionada ? textoDia(seleccionada) : null)
+  let dia = $derived(seleccionada ? textoDia(seleccionada, hoy) : null)
 
   // el horario solo corta los pedidos de hoy; los de otros días son anticipados
   let horario = $state(null) // null = sin horario cargado

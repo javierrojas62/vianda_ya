@@ -1,26 +1,8 @@
 <script>
   import { supabase } from './supabase.js'
   import { hoy, pesos, fechaCorta, urlImagen } from './utils.js'
+  import { sumarDias, diaSemana, lunesDe, nombreDia, diasHabiles } from './fechas.js'
 
-  // ---------- Fechas (texto AAAA-MM-DD, como la base) ----------
-  function sumarDias(f, n) {
-    const [a, m, d] = f.split('-').map(Number)
-    return new Date(Date.UTC(a, m - 1, d + n, 12)).toISOString().slice(0, 10)
-  }
-  function diaSemana(f) {
-    const [a, m, d] = f.split('-').map(Number)
-    return new Date(Date.UTC(a, m - 1, d, 12)).getUTCDay() // 0 = domingo
-  }
-  function lunesDe(f) {
-    const ds = diaSemana(f)
-    return sumarDias(f, ds === 0 ? -6 : 1 - ds)
-  }
-  function nombreDia(f) {
-    const [a, m, d] = f.split('-').map(Number)
-    return new Date(Date.UTC(a, m - 1, d, 12)).toLocaleDateString('es-AR', {
-      weekday: 'long', timeZone: 'UTC'
-    })
-  }
   // 143000 -> "$143 mil", 1028000 -> "$1,03 M"
   function corto(n) {
     if (n >= 1_000_000) return `$${(n / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 2 })} M`
@@ -238,8 +220,7 @@
 
   // ---------- Predicción para el próximo día hábil ----------
   let prediccion = $derived.by(() => {
-    let fecha = sumarDias(fechaHoy, 1)
-    while ([0, 6].includes(diaSemana(fecha))) fecha = sumarDias(fecha, 1)
+    const [fecha] = diasHabiles(sumarDias(fechaHoy, 1), 1)
 
     // los últimos 4 días iguales, o sea los últimos 4 martes si toca martes
     const anteriores = []

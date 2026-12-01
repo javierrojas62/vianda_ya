@@ -1,18 +1,12 @@
 <script>
   import { supabase } from './supabase.js'
   import { hoy, pesos, hora, urlImagen } from './utils.js'
+  import { textoDia } from './fechas.js'
 
   const fechaHoy = hoy()
   let fecha = $state(fechaHoy)
   let dias = $state([])
   let esHoy = $derived(fecha === fechaHoy)
-
-  // "2026-11-24" -> { corto: "mar 24", largo: "martes 24/11" }
-  function textoDia(f) {
-    const [a, m, d] = f.split('-').map(Number)
-    const dia = new Date(Date.UTC(a, m - 1, d, 12)).toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'UTC' })
-    return { corto: `${dia.slice(0, 3)} ${d}/${m}`, largo: `${dia} ${d}/${m}` }
-  }
 
   let pedidos = $state([])
   let ventas = $state([]) // mostrador = ventas sin cliente registrado

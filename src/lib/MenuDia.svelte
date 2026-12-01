@@ -1,26 +1,10 @@
 <script>
   import { supabase } from './supabase.js'
   import { hoy, pesos, urlImagen, achicarImagen } from './utils.js'
+  import { textoDia, diasHabiles } from './fechas.js'
 
-  function proximosDiasHabiles(cantidad) {
-    const [a, m, d] = hoy().split('-').map(Number)
-    const fecha = new Date(Date.UTC(a, m - 1, d, 12))
-    const lista = []
-    while (lista.length < cantidad) {
-      const diaSemana = fecha.getUTCDay() // 0 = domingo, 6 = sábado
-      if (diaSemana !== 0 && diaSemana !== 6) {
-        lista.push({
-          fecha: fecha.toISOString().slice(0, 10),
-          texto: `${fecha.toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'UTC' })} ${fecha.getUTCDate()}/${fecha.getUTCMonth() + 1}`
-        })
-      }
-      fecha.setUTCDate(fecha.getUTCDate() + 1)
-    }
-    return lista
-  }
-
-  const dias = proximosDiasHabiles(10)
   const fechaHoy = hoy()
+  const dias = diasHabiles(fechaHoy, 10).map((f) => ({ fecha: f, texto: textoDia(f).largo }))
 
   let precio = $state('')
   let precioGuardado = $state(0)
