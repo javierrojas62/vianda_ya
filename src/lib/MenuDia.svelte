@@ -1,7 +1,12 @@
 <script>
   import { supabase } from './supabase.js'
-  import { hoy, pesos, urlImagen, achicarImagen } from './utils.js'
+  import { hoy, urlImagen, achicarImagen } from './utils.js'
   import { textoDia, diasHabiles } from './fechas.js'
+  import MenuProximosDias from './componentes/menu/MenuProximosDias.svelte'
+  import PrecioVianda from './componentes/menu/PrecioVianda.svelte'
+  import HorarioPedidos from './componentes/menu/HorarioPedidos.svelte'
+  import WhatsappLocal from './componentes/menu/WhatsappLocal.svelte'
+  import ListaPlatos from './componentes/menu/ListaPlatos.svelte'
 
   const fechaHoy = hoy()
   const dias = diasHabiles(fechaHoy, 10).map((f) => ({ fecha: f, texto: textoDia(f).largo }))
@@ -268,6 +273,8 @@
     if (err) avisar('No se pudo actualizar el plato', true)
     else plato.activo = !plato.activo
   }
+
+  const urlFoto = (plato) => urlImagen(supabase, plato.imagen)
 </script>
 
 {#if error}
@@ -278,207 +285,38 @@
 {/if}
 
 <div class="row g-4">
-  <!-- Menú de los próximos días -->
   <div class="col-lg-7">
-    <div class="card h-100">
-      <div class="card-header py-3 d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-calendar-week me-2 text-primary"></i>Menú de los próximos días</span>
-        {#if diasSinMenu > 0}
-          <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">{diasSinMenu} sin menú</span>
-        {/if}
-      </div>
-      <ul class="list-group list-group-flush">
-        {#each dias as d (d.fecha)}
-          <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
-            <span class="text-capitalize" class:fw-bold={d.fecha === fechaHoy}>
-              {d.texto}
-              {#if d.fecha === fechaHoy}
-                <span class="badge rounded-pill bg-primary ms-1">Hoy</span>
-              {/if}
-            </span>
-            <div class="d-flex flex-wrap gap-2">
-            <select
-              class="form-select w-auto"
-              aria-label="Menú del {d.texto}"
-              class:border-warning={!menus[d.fecha]}
-              value={menus[d.fecha] ?? ''}
-              onchange={(e) => elegir(d.fecha, e.target.value)}
-            >
-              <option value="">— Sin menú —</option>
-              {#if menus[d.fecha] && !platosActivos.some((p) => p.nombre === menus[d.fecha])}
-                <option value={menus[d.fecha]}>{menus[d.fecha]}</option>
-              {/if}
-              {#each platosActivos as p (p.id)}
-                <option value={p.nombre}>{p.nombre}</option>
-              {/each}
-            </select>
-            {#if menus[d.fecha]}
-              <div class="input-group stock" title="Viandas disponibles ese día. Vacío = sin límite">
-                <span class="input-group-text"><i class="bi bi-box-seam"></i></span>
-                <input
-                  type="number"
-                  class="form-control"
-                  aria-label="Stock del {d.texto}"
-                  min="0"
-                  placeholder="Sin límite"
-                  value={stocks[d.fecha] ?? ''}
-                  onchange={(e) => guardarStock(d.fecha, e.target.value)}
-                />
-              </div>
-            {/if}
-            </div>
-          </li>
-        {/each}
-      </ul>
-    </div>
+    <MenuProximosDias
+      {dias}
+      {menus}
+      {stocks}
+      {platosActivos}
+      {diasSinMenu}
+      {fechaHoy}
+      onElegir={elegir}
+      onGuardarStock={guardarStock}
+    />
   </div>
 
   <div class="col-lg-5 d-flex flex-column gap-4">
-    <!-- Precio -->
-    <div class="card">
-      <div class="card-header py-3"><i class="bi bi-tag me-2 text-primary"></i>Precio de la vianda</div>
-      <div class="card-body">
-        <form onsubmit={guardarPrecio}>
-          <div class="input-group">
-            <span class="input-group-text">$</span>
-            <input type="number" class="form-control" aria-label="Precio de la vianda" min="0" step="50" bind:value={precio} required />
-            <button type="submit" class="btn btn-primary" disabled={Number(precio) === Number(precioGuardado)}>
-              Guardar
-            </button>
-          </div>
-        </form>
-        <p class="small text-secondary mt-2 mb-0">
-          Precio actual: <strong>{pesos(precioGuardado)}</strong>. Los pedidos ya hechos conservan su precio.
-        </p>
-      </div>
-    </div>
-
-    <!-- Horario -->
-    <div class="card">
-      <div class="card-header py-3"><i class="bi bi-clock me-2 text-primary"></i>Horario de pedidos</div>
-      <div class="card-body">
-        <form onsubmit={guardarHorario} class="d-flex flex-wrap align-items-center gap-2">
-          <span class="text-secondary">De</span>
-          <input type="time" class="form-control w-auto" aria-label="Hora de apertura" bind:value={horaDesde} required />
-          <span class="text-secondary">a</span>
-          <input type="time" class="form-control w-auto" aria-label="Hora de cierre" bind:value={horaHasta} required />
-          <button
-            type="submit"
-            class="btn btn-primary ms-auto"
-            disabled={horaDesde === horarioGuardado.desde && horaHasta === horarioGuardado.hasta}
-          >
-            Guardar
-          </button>
-        </form>
-        <p class="small text-secondary mt-2 mb-0">Fuera de este horario los clientes no pueden pedir, cambiar ni cancelar.</p>
-      </div>
-    </div>
-
-    <!-- WhatsApp -->
-    <div class="card">
-      <div class="card-header py-3"><i class="bi bi-whatsapp me-2 text-success"></i>WhatsApp del local</div>
-      <div class="card-body">
-        <form onsubmit={guardarWhatsapp}>
-          <div class="input-group">
-            <span class="input-group-text">+</span>
-            <input type="tel" class="form-control" aria-label="Número de WhatsApp" placeholder="5492644104912" bind:value={whatsapp} />
-            <button type="submit" class="btn btn-primary" disabled={whatsapp === whatsappGuardado}>Guardar</button>
-          </div>
-        </form>
-        <p class="small text-secondary mt-2 mb-0">
-          Con código de país y sin espacios (54 · 9 · característica · número). Vacío = no se muestra el botón.
-        </p>
-      </div>
-    </div>
-
-    <!-- Platos -->
-    <div class="card flex-grow-1">
-      <div class="card-header py-3"><i class="bi bi-egg-fried me-2 text-primary"></i>Platos</div>
-      <div class="card-body pb-0">
-        <form onsubmit={agregarPlato}>
-          <div class="input-group">
-            <input class="form-control" aria-label="Nombre del plato nuevo" bind:value={nuevoPlato} placeholder="Ej: Ravioles con estofado" />
-            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-plus-lg"></i> Agregar</button>
-          </div>
-        </form>
-      </div>
-      <ul class="list-group list-group-flush mt-3">
-        {#each platos as p (p.id)}
-          <li class="list-group-item d-flex align-items-center gap-3">
-            <label class="miniatura" title={p.imagen ? 'Cambiar foto' : 'Agregar foto'}>
-              {#if subiendoId === p.id}
-                <span class="spinner-border spinner-border-sm text-primary"></span>
-              {:else if p.imagen}
-                <img src={urlImagen(supabase, p.imagen)} alt={p.nombre} width="44" height="44" loading="lazy" decoding="async" />
-              {:else}
-                <i class="bi bi-camera"></i>
-              {/if}
-              <input
-                type="file"
-                aria-label="Foto de {p.nombre}"
-                accept="image/*"
-                hidden
-                disabled={subiendoId !== null}
-                onchange={(e) => { subirFoto(p, e.target.files[0]); e.target.value = '' }}
-              />
-            </label>
-
-            {#if editandoId === p.id}
-              <form class="d-flex gap-2 flex-grow-1 min-w-0" onsubmit={(e) => guardarNombre(e, p)}>
-                <!-- svelte-ignore a11y_autofocus -->
-                <input class="form-control form-control-sm" aria-label="Nuevo nombre del plato" bind:value={nombreEditado} autofocus />
-                <button type="submit" class="btn btn-sm btn-primary" title="Guardar"><i class="bi bi-check2"></i></button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" title="Cancelar" onclick={() => (editandoId = null)}>
-                  <i class="bi bi-x"></i>
-                </button>
-              </form>
-            {:else}
-              <span class="flex-grow-1 min-w-0 text-truncate" class:text-decoration-line-through={!p.activo} class:text-secondary={!p.activo}>
-                {p.nombre}
-              </span>
-              <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                {#if p.imagen}
-                  <button class="btn btn-sm btn-link text-secondary boton-icono" title="Quitar foto" aria-label="Quitar la foto de {p.nombre}" onclick={() => quitarFoto(p)}>
-                    <i class="bi bi-image-fill"></i>
-                  </button>
-                {/if}
-                <button class="btn btn-sm btn-link text-secondary boton-icono" title="Renombrar" aria-label="Renombrar {p.nombre}" onclick={() => editarPlato(p)}>
-                  <i class="bi bi-pencil"></i>
-                </button>
-                <!-- borrar va aparte, que no se toque sin querer -->
-                <button class="btn btn-sm btn-link text-danger boton-icono ms-2" title="Borrar" aria-label="Borrar {p.nombre}" onclick={() => borrarPlato(p)}>
-                  <i class="bi bi-trash"></i>
-                </button>
-                <div class="form-check form-switch mb-0 ms-1" title={p.activo ? 'Desactivar' : 'Activar'}>
-                  <input class="form-check-input" type="checkbox" role="switch" aria-label="{p.nombre} activo" checked={p.activo} onchange={() => cambiarActivo(p)} />
-                </div>
-              </div>
-            {/if}
-          </li>
-        {:else}
-          <li class="list-group-item text-secondary">Todavía no cargaste platos.</li>
-        {/each}
-      </ul>
-    </div>
+    <PrecioVianda bind:precio {precioGuardado} onGuardar={guardarPrecio} />
+    <HorarioPedidos bind:horaDesde bind:horaHasta {horarioGuardado} onGuardar={guardarHorario} />
+    <WhatsappLocal bind:whatsapp {whatsappGuardado} onGuardar={guardarWhatsapp} />
+    <ListaPlatos
+      {platos}
+      {subiendoId}
+      {editandoId}
+      {urlFoto}
+      bind:nuevoPlato
+      bind:nombreEditado
+      onAgregar={agregarPlato}
+      onEditar={editarPlato}
+      onCancelarEdicion={() => (editandoId = null)}
+      onGuardarNombre={guardarNombre}
+      onBorrar={borrarPlato}
+      onSubirFoto={subirFoto}
+      onQuitarFoto={quitarFoto}
+      onCambiarActivo={cambiarActivo}
+    />
   </div>
 </div>
-
-<style>
-  .stock { width: 150px; }
-  .min-w-0 { min-width: 0; }
-
-  .miniatura {
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-    border-radius: 10px;
-    overflow: hidden;
-    display: grid;
-    place-items: center;
-    background: var(--bs-primary-bg-subtle);
-    color: var(--bs-primary);
-    cursor: pointer;
-  }
-  .miniatura img { width: 100%; height: 100%; object-fit: cover; }
-  .miniatura:hover { outline: 2px solid var(--bs-primary); }
-</style>
