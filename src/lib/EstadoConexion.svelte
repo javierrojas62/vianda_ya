@@ -1,12 +1,11 @@
 <script>
   import { supabase } from './supabase.js'
 
-  // null = todavía no sabemos, true = conectado, false = sin conexión
+  // null mientras no sabemos
   let conectado = $state(null)
 
   async function chequear() {
-    // Consulta mínima: no trae filas, solo pregunta si la base responde.
-    // Aunque RLS no deje ver datos, si no hay error es que Supabase está vivo.
+    // no trae filas: aunque RLS no deje ver nada, si no hay error la base responde
     const { error } = await supabase
       .from('ajustes')
       .select('*', { head: true, count: 'exact' })
@@ -16,12 +15,11 @@
 
   $effect(() => {
     chequear()
-    const intervalo = setInterval(chequear, 60_000) // cada 60 segundos
-    return () => clearInterval(intervalo) // limpieza al desmontar
+    const intervalo = setInterval(chequear, 60_000)
+    return () => clearInterval(intervalo)
   })
 </script>
 
-<!-- En el celular solo se ve el punto; desde 576px (sm) también el texto -->
 <span
   class="estado"
   title={conectado === null ? 'Comprobando Supabase…' : conectado ? 'Supabase OK' : 'Sin conexión con Supabase'}

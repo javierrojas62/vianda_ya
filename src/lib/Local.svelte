@@ -1,7 +1,6 @@
 <script>
   import PedidosHoy from './PedidosHoy.svelte'
 
-  // Carga diferida: Menú, Clientes y Estadísticas se descargan al abrir su pestaña
   let cargadas = {}
   const cargarPestaña = {
     menu: () => (cargadas.menu ??= import('./MenuDia.svelte')),
@@ -35,7 +34,7 @@
           aria-label={p.texto}
           onclick={() => (pestaña = p.id)}
         >
-          <!-- En el celular las pestañas inactivas muestran solo el ícono: entran las 4 sin scroll -->
+          <!-- en celular las inactivas van solo con el ícono, si no no entran las 4 -->
           <i class="bi {p.icono}" class:me-1={pestaña === p.id}></i><span
             class="d-sm-inline"
             class:d-none={pestaña !== p.id}
@@ -59,7 +58,6 @@
 {/if}
 
 <style>
-  /* sin barra de scroll visible si igual hiciera falta deslizar */
   .pestañas { scrollbar-width: none; }
   .pestañas::-webkit-scrollbar { display: none; }
 </style>

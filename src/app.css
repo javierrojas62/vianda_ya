@@ -1,7 +1,4 @@
-/* =========================================================
-   ViandaYa · Tema sobre Bootstrap 5
-   Paleta: naranja (primario) + fondo crema
-   ========================================================= */
+/* ViandaYa · tema sobre Bootstrap 5 (naranja + crema) */
 
 :root {
   --bs-primary: #e8590c;
@@ -15,37 +12,35 @@
   --bs-body-font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --bs-border-radius: .75rem;
   --bs-border-radius-lg: 1rem;
-  --bs-link-color: #b04309; /* links sobre crema: 5,4:1 (el naranja de marca da 3,4:1) */
+  --bs-link-color: #b04309; /* más oscuro que el de marca, que sobre crema no da contraste */
   --bs-link-color-rgb: 176, 67, 9;
   --bs-link-hover-color: #b04309;
   --bs-link-hover-color-rgb: 176, 67, 9;
 
-  /* Colores propios de la app (cambian con el tema) */
-  --vy-surface: #fff;          /* fondo de barras, encabezados y pastillas */
-  --vy-border: #f1e8e0;        /* bordes suaves */
-  --vy-muted: #6b5f57;         /* textos secundarios (encabezados de tabla): 5,5:1 */
+  /* colores propios, cambian con el tema */
+  --vy-surface: #fff;          /* barras, encabezados y pastillas */
+  --vy-border: #f1e8e0;
+  --vy-muted: #6b5f57;
   --vy-muted-2: #6c5f57;
   --vy-track: #f6ede6;         /* fondo de las barras de los gráficos */
-  --vy-bar: #9c8676;           /* barras de contexto de los gráficos: 3,3:1 contra la tarjeta */
+  --vy-bar: #9c8676;           /* barras de contexto de los gráficos */
   --vy-shadow: 0 2px 14px rgba(70, 35, 10, .07);
   --vy-plato: linear-gradient(150deg, #ffe8d6 0%, #ffd0ab 100%);
 
-  /* Textos con contraste suficiente (WCAG AA, 4,5:1) sobre crema, blanco y naranja suave */
+  /* textos que pasan AA sobre crema, blanco y naranja suave */
   --bs-secondary-color: #6b5f57;
   --vy-success: #157347;
   --vy-danger: #b02a37;
 }
 
-/* ---------- Modo oscuro ----------
-   Bootstrap 5.3 ya trae el tema oscuro (data-bs-theme="dark" en <html>);
-   acá lo ajustamos a la paleta cálida de la app. */
+/* ---------- Modo oscuro (Bootstrap 5.3 ya lo trae, acá va la paleta cálida) ---------- */
 [data-bs-theme="dark"] {
   --bs-body-bg: #17120f;
   --bs-body-bg-rgb: 23, 18, 15;
   --bs-body-color: #ece4dc;
   --bs-body-color-rgb: 236, 228, 220;
   --bs-emphasis-color: #fff;
-  --bs-secondary-color: #b3a69b; /* 6,5:1 incluso sobre el naranja oscuro */
+  --bs-secondary-color: #b3a69b;
   --bs-secondary-bg: #2a221d;
   --bs-secondary-bg-rgb: 42, 34, 29;
   --bs-tertiary-bg: #2a221d;
@@ -65,15 +60,14 @@
   --vy-muted: #a8998d;
   --vy-muted-2: #b8aa9e;
   --vy-track: #2f2621;
-  --vy-bar: #8a7262; /* 3,8:1 contra la tarjeta */
+  --vy-bar: #8a7262;
   --vy-shadow: 0 2px 14px rgba(0, 0, 0, .45);
   --vy-plato: linear-gradient(150deg, #3a1d0b 0%, #5a2a0e 100%);
   --vy-success: #4cc38a;
   --vy-danger: #ff6b6b;
 }
 
-/* Bootstrap pinta estas clases con colores fijos que no llegan al contraste mínimo
-   sobre nuestros fondos: las pasamos a la paleta de la app */
+/* Bootstrap usa colores fijos acá que no dan contraste sobre nuestros fondos */
 .text-secondary { color: var(--bs-secondary-color) !important; }
 .text-success { color: var(--vy-success) !important; }
 .text-danger { color: var(--vy-danger) !important; }
@@ -83,25 +77,24 @@
   --bs-btn-border-color: var(--vy-danger);
 }
 
-/* Las tarjetas se despegan un poco del fondo en modo oscuro */
 [data-bs-theme="dark"] .card { --bs-card-bg: var(--vy-surface); }
 [data-bs-theme="dark"] .card .list-group { --bs-list-group-bg: transparent; }
 [data-bs-theme="dark"] .card .table { --bs-table-bg: transparent; }
 
-/* Etiquetas naranjas con texto blanco (ej: "Hoy"): mismo tono accesible que los botones */
+/* badges naranjas: mismo tono que los botones */
 .badge.bg-primary { background-color: #c94d0a !important; }
 
-/* Foco del teclado bien visible en toda la app (antes: azul de Bootstrap al 25%) */
+/* el foco de Bootstrap (azul al 25%) casi no se ve */
 :focus-visible {
   outline: 2px solid var(--bs-primary) !important;
   outline-offset: 2px;
   box-shadow: none !important;
 }
 
-/* Reserva el lugar de la barra de scroll: el contenido no "salta" 7px cuando aparece */
+/* reserva el lugar del scrollbar, si no el contenido salta 7px cuando aparece */
 html { scrollbar-gutter: stable; }
 
-/* Botones desactivados: claramente distintos de los activos (gris, no naranja apagado) */
+/* desactivados en gris: el naranja apagado parecía activo */
 .btn-primary:disabled,
 .btn-primary.disabled {
   --bs-btn-disabled-bg: var(--bs-secondary-bg);
@@ -110,7 +103,7 @@ html { scrollbar-gutter: stable; }
   --bs-btn-disabled-opacity: 1;
 }
 
-/* Botones de solo ícono: área de toque cómoda (mínimo recomendado ~36-44px) */
+/* botones de solo ícono: que el área de toque no quede chica */
 .boton-icono {
   display: inline-grid;
   place-items: center;
@@ -119,12 +112,12 @@ html { scrollbar-gutter: stable; }
   padding: 0;
 }
 
-/* Reemplazo de bg-white que respeta el tema */
+/* bg-white pero respetando el tema */
 .bg-surface { background-color: var(--vy-surface) !important; }
 
 /* ---------- Botones ---------- */
 .btn-primary {
-  /* Texto blanco sobre naranja: #c94d0a da 4,6:1 (mínimo WCAG 4,5:1); #e8590c daba 3,6:1 */
+  /* con texto blanco #e8590c da 3,6:1 y no llega al 4,5:1 de WCAG; #c94d0a da 4,6:1 */
   --bs-btn-bg: #c94d0a;
   --bs-btn-border-color: #c94d0a;
   --bs-btn-hover-bg: #b04309;
@@ -149,7 +142,7 @@ html { scrollbar-gutter: stable; }
 
 /* ---------- Pestañas ---------- */
 .nav-pills {
-  --bs-nav-pills-link-active-bg: #c94d0a; /* texto blanco encima: 4,6:1 */
+  --bs-nav-pills-link-active-bg: #c94d0a;
   --bs-nav-link-color: var(--vy-muted-2);
   --bs-nav-link-hover-color: #e8590c;
 }
@@ -214,9 +207,8 @@ html { scrollbar-gutter: stable; }
 
 h1, h2, h3, h4, h5, .fw-bold { letter-spacing: -.01em; }
 
-/* ---------- Tablas responsivas ----------
-   En celulares (< 768px) cada fila de una .tabla-movil se convierte en una tarjeta:
-   se ocultan los encabezados y cada celda muestra su etiqueta (atributo data-label). */
+/* ---------- Tablas responsivas ---------- */
+/* en celular cada fila es una tarjeta y cada celda muestra su data-label */
 @media (max-width: 767.98px) {
   .tabla-movil thead { display: none; }
   .tabla-movil,
@@ -248,10 +240,8 @@ h1, h2, h3, h4, h5, .fw-bold { letter-spacing: -.01em; }
   }
   .tabla-movil td .form-control { flex: 1; min-width: 0; }
 
-  /* Celda principal (nombre): más grande y sin etiqueta */
   .tabla-movil .celda-titulo { font-size: 1.05rem; }
 
-  /* Botones: abajo de todo, ocupando el ancho */
   .table.tabla-movil .celda-acciones {
     display: flex;
     flex-wrap: wrap;
@@ -262,15 +252,12 @@ h1, h2, h3, h4, h5, .fw-bold { letter-spacing: -.01em; }
   .tabla-movil .celda-acciones .btn { flex: 1; }
 }
 
-/* Celulares chicos: menos relleno en las tablas comunes */
 @media (max-width: 575.98px) {
   .table > :not(caption) > * > * { padding: .6rem .5rem; }
 }
 
-/* ---------- Pantallas bajas (notebooks HD) ----------
-   max-height: 820px cubre 1280×720, 1366×768 y 1280×800, y no se aplica en
-   Full HD (1920×1080). Menos aire arriba y abajo del contenido (antes py-md-5)
-   para que la vista del cliente entre sin scroll. */
+/* ---------- Pantallas bajas ---------- */
+/* 820px agarra 1280×720, 1366×768 y 1280×800 pero no Full HD */
 @media (min-width: 992px) and (max-height: 820px) {
   main.container {
     padding-top: 1.25rem !important;

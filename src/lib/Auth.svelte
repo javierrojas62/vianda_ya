@@ -21,11 +21,10 @@
     enviando = true
 
     if (modo === 'recuperar') {
-      // Supabase manda un mail con un link que vuelve a esta app para elegir la contraseña nueva
       const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: window.location.origin
       })
-      // Por seguridad el mensaje es el mismo exista o no la cuenta
+      // mismo mensaje exista o no la cuenta, no hay que revelar qué mails están registrados
       if (err?.status === 429) error = 'Pediste demasiados mails seguidos. Esperá unos minutos y probá de nuevo.'
       else if (err) error = 'No se pudo enviar el mail. Probá de nuevo en un rato.'
       else mensaje = 'Si ese mail tiene una cuenta, te llegará un link para elegir una contraseña nueva. Revisá también el correo no deseado.'
@@ -57,7 +56,7 @@
   <div class="col-lg-10 col-xl-9">
     <div class="card overflow-hidden">
       <div class="row g-0">
-        <!-- Lado de presentación (se oculta en celulares) -->
+        <!-- lado de presentación, en celular no se ve -->
         <div class="col-md-5 d-none d-md-flex flex-column justify-content-center p-5 text-white hero">
           <i class="bi bi-basket2-fill display-3 mb-3"></i>
           <h2 class="fw-bold">Tu vianda de todos los días</h2>
@@ -69,7 +68,7 @@
           </ul>
         </div>
 
-        <!-- Formulario -->
+        <!-- formulario -->
         <div class="col-md-7 p-4 p-md-5">
           <ul class="nav nav-pills nav-fill mb-4 bg-body-tertiary rounded-pill p-1">
             <li class="nav-item">

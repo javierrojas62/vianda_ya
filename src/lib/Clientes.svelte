@@ -7,21 +7,18 @@
   let error = $state('')
   let mensaje = $state('')
 
-  // Edición: id del cliente que se está editando y una copia de sus datos
   let editandoId = $state(null)
   let form = $state({ nombre: '', apellido: '', telefono: '', direccion: '' })
   let guardando = $state(false)
 
-  // Contraseña: id del cliente con el panel abierto y la clave que se está escribiendo
   let claveId = $state(null)
   let claveNueva = $state('')
   let mostrarClave = $state(false)
   let enviandoClave = $state(false)
 
-  // Letras y números sin los que se confunden (l, 1, O, 0) para dictarla sin errores
+  // sin l, 1, O ni 0, que se confunden al dictarla
   const CARACTERES_CLAVE = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
-  // Mensajes en español para los códigos de error de la función cambiar-clave-cliente
   const ERRORES_CLAVE = {
     CLAVE_CORTA: 'La contraseña tiene que tener al menos 8 caracteres',
     CLAVE_DEBIL: 'La contraseña es muy fácil de adivinar, probá con otra (o tocá Generar)',
@@ -31,7 +28,6 @@
     MUCHOS_MAILS: 'Se mandaron demasiados mails seguidos, esperá unos minutos y volvé a probar'
   }
 
-  // Filtra por nombre o apellido y pone primero los que faltan aprobar
   let lista = $derived(
     clientes
       .filter((c) =>
@@ -57,7 +53,7 @@
   })
 
   async function cambiarAprobacion(c) {
-    // Bloquear es delicado (el cliente deja de poder pedir): se confirma con su nombre
+    // bloquear lo deja sin poder pedir, por eso se confirma con el nombre
     if (c.aprobado && !confirm(`¿Bloquear a ${c.nombre} ${c.apellido}? No va a poder hacer pedidos hasta que lo vuelvas a aprobar.`)) return
     const { error: err } = await supabase
       .from('perfiles')
@@ -68,7 +64,7 @@
   }
 
   function editar(c) {
-    claveId = null // si estaba abierto el panel de contraseña, se cierra
+    claveId = null
     editandoId = c.id
     form = {
       nombre: c.nombre,
@@ -99,14 +95,13 @@
     const { error: err } = await supabase.from('perfiles').update(datos).eq('id', c.id)
     if (err) error = 'No se pudieron guardar los cambios'
     else {
-      Object.assign(c, datos) // actualiza la fila en pantalla sin recargar
+      Object.assign(c, datos) // actualiza la fila sin recargar
       editandoId = null
       mensaje = 'Cliente actualizado'
     }
     guardando = false
   }
 
-  // Abre o cierra el panel de contraseña (y cierra la edición si estaba abierta)
   function alternarClave(c) {
     editandoId = null
     claveId = claveId === c.id ? null : c.id
@@ -122,14 +117,13 @@
     mostrarClave = false
   }
 
-  // Arma una clave de 10 caracteres al azar y la deja visible para pasársela al cliente
   function generarClave() {
     const azar = crypto.getRandomValues(new Uint32Array(10))
     claveNueva = Array.from(azar, (n) => CARACTERES_CLAVE[n % CARACTERES_CLAVE.length]).join('')
     mostrarClave = true
   }
 
-  // Llama a la Edge Function; devuelve sus datos o null si falló (y deja el error en pantalla)
+  // null si falló, el error ya queda en pantalla
   async function llamarFuncionClave(c, accion) {
     enviandoClave = true
     error = ''
@@ -143,7 +137,7 @@
     try {
       codigo = (await err.context.json()).error
     } catch {
-      // sin respuesta JSON (por ejemplo, sin conexión): queda el mensaje genérico
+      // si no vino JSON (sin conexión, por ejemplo) queda el mensaje genérico
     }
     error = ERRORES_CLAVE[codigo] ?? 'No se pudo cambiar la contraseña, probá de nuevo'
     return null
@@ -272,7 +266,7 @@
               </td>
             </tr>
             {#if claveId === c.id}
-              <!-- Panel para cambiar la contraseña, justo debajo del cliente -->
+              <!-- panel de contraseña -->
               <tr class="fila-editando fila-clave">
                 <td colspan="5">
                   <div class="small fw-semibold mb-2">
@@ -324,20 +318,18 @@
 
 <style>
   .buscador { max-width: 320px; }
-  /* Fila en edición: naranja suave de la marca (se adapta al modo claro/oscuro) */
   .fila-editando > td {
     --bs-table-bg: var(--bs-primary-bg-subtle);
     --bs-table-bg-state: var(--bs-primary-bg-subtle); /* que el hover no la cambie */
   }
   .fila-editando > td:first-child { box-shadow: inset 4px 0 0 var(--bs-primary); }
   @media (max-width: 575.98px) { .buscador { max-width: none; } }
-  /* Al editar en el celular, apellido y nombre van uno al lado del otro */
   @media (max-width: 767.98px) { .celda-nombre { display: flex !important; gap: .5rem; } .celda-nombre input { margin: 0 !important; } }
   td input { min-width: 130px; }
   /* Panel de contraseña */
   .clave { max-width: 360px; }
   @media (max-width: 767.98px) {
     .clave { max-width: none; }
-    .acciones-clave .btn { flex: 1 1 100%; } /* en el celular, un botón por renglón */
+    .acciones-clave .btn { flex: 1 1 100%; }
   }
 </style>

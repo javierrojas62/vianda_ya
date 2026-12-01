@@ -4,7 +4,6 @@
 
   let { perfil } = $props()
 
-  // Fecha de hoy en Argentina, formato AAAA-MM-DD (el mismo que guarda la base)
   const hoy = fechaDeHoy()
   const fechaLarga = new Date().toLocaleDateString('es-AR', {
     weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Argentina/San_Juan'
@@ -27,9 +26,9 @@
   let pedidos = $state({}) // pedidos del cliente por fecha: { 'AAAA-MM-DD': pedido }
   let fotos = $state({}) // fotos por nombre de plato: { 'Milanesa con puré': url }
   let precioActual = $state(0)
-  let whatsapp = $state('') // número del local (solo dígitos), si lo cargó
+  let whatsapp = $state('') // solo dígitos
 
-  // ---------- "Mis pedidos": los de hoy en adelante, en orden ----------
+  // ---------- Mis pedidos ----------
   let misPedidos = $derived(
     Object.values(pedidos)
       .filter((p) => p.estado !== 'cancelado')
@@ -41,7 +40,7 @@
       }))
   )
 
-  let seleccionada = $state(null) // fecha elegida en los chips
+  let seleccionada = $state(null)
   let cantidad = $state(1)
 
   let cargando = $state(true)
@@ -49,25 +48,24 @@
   let error = $state('')
   let mensaje = $state('')
 
-  // Lo que corresponde al día elegido
   let menu = $derived(menus.find((m) => m.fecha === seleccionada) ?? null)
   let pedido = $derived(pedidos[seleccionada] ?? null)
   let esHoy = $derived(seleccionada === hoy)
   let dia = $derived(seleccionada ? textoDia(seleccionada) : null)
 
-  // ---------- Horario: solo limita los pedidos de HOY ----------
-  let horario = $state(null) // null si la base no tiene el horario: sin restricción
+  // el horario solo corta los pedidos de hoy; los de otros días son anticipados
+  let horario = $state(null) // null = sin horario cargado
   let ahora = $state(horaActual())
   let abierto = $derived(!esHoy || !horario || (ahora >= horario.desde && ahora < horario.hasta))
   let antesDeAbrir = $derived(esHoy && horario && ahora < horario.desde)
 
   // ---------- Stock del día elegido ----------
   let disponible = $state(null) // null = sin límite
-  // Lo máximo que puede pedir: lo que queda + lo que ya tiene reservado en su pedido
+  // lo que queda + lo que ya tiene reservado en su pedido
   let maximo = $derived(disponible === null ? Infinity : disponible + (pedido?.cantidad ?? 0))
   let agotado = $derived(!pedido && maximo < 1)
 
-  // Si ya pidió, se respeta el precio con el que pidió; si no, el precio actual
+  // si ya pidió, vale el precio de ese momento
   let precioUnitario = $derived(pedido ? Number(pedido.precio_unitario) : precioActual)
   let total = $derived(menu ? precioUnitario * cantidad : 0)
   let sinCambios = $derived(pedido !== null && pedido.cantidad === cantidad)
@@ -93,7 +91,6 @@
     if (a.data?.hora_desde) horario = { desde: a.data.hora_desde, hasta: a.data.hora_hasta }
     whatsapp = (a.data?.whatsapp ?? '').replace(/\D/g, '')
 
-    // Fotos de todos los platos del menú, en una sola consulta
     const nombres = [...new Set(menus.map((x) => x.descripcion))]
     if (nombres.length) {
       const { data: platos } = await supabase.from('platos').select('nombre, imagen').in('nombre', nombres)
@@ -102,7 +99,6 @@
       fotos = f
     }
 
-    // arranca en el último día que miró (si sigue disponible) o en el primero con menú
     const guardado = sessionStorage.getItem('vy_dia')
     if (menus.length) await elegirDia(menus.some((m) => m.fecha === guardado) ? guardado : menus[0].fecha)
     cargando = false
@@ -120,10 +116,10 @@
 
   $effect(() => {
     cargar()
-    // Otros clientes también piden: refrescamos lo que queda cada 30 segundos
+    // otros clientes también piden, refrescamos el stock cada 30 s
     const intervalo = setInterval(() => {
       cargarStock()
-      ahora = horaActual() // para abrir o cerrar los pedidos de hoy sin recargar la página
+      ahora = horaActual() // abre o cierra los pedidos de hoy sin recargar
     }, 30_000)
     return () => clearInterval(intervalo)
   })
@@ -177,13 +173,6 @@
   }
 </script>
 
-<!--
-  Distribución responsiva (ver estilos .cliente):
-  - Celular/tablet: una columna → pedido, próximos pedidos, menú de la semana, info.
-  - Compu (≥ 992px): 2 columnas → pedido a la izquierda (ancha); a la derecha,
-    próximos pedidos, menú de la semana e info del local.
-  - Pantallas bajas (notebooks HD): modo compacto, ver el final de <style>.
--->
 <div class="cliente">
   <section class="area-pedido">
     <p class="text-secondary mb-1">{fechaTexto}</p>
@@ -332,7 +321,7 @@
   </section>
 
   {#if !cargando}
-    <!-- ===== Columna lateral (arriba): Próximos pedidos ===== -->
+    <!-- columna derecha: próximos pedidos -->
     <div class="area-izq d-grid gap-4 align-content-start">
       <div class="card">
         <div class="card-header py-3"><i class="bi bi-bag-check me-2 text-primary"></i>Próximos pedidos</div>
@@ -368,7 +357,7 @@
       </div>
     </div>
 
-    <!-- ===== Columna lateral (abajo): Menú de la semana + Info del local ===== -->
+    <!-- columna derecha: menú de la semana e info del local -->
     <div class="area-der d-grid gap-4 align-content-start">
       {#if menus.length}
         <div class="card">
@@ -446,14 +435,13 @@
     gap: 1.5rem;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'pedido' 'izq' 'der'; /* en el celular, primero sus pedidos */
-    max-width: 640px; /* celular y tablet: una columna centrada */
+    max-width: 640px;
     margin: 0 auto;
   }
   .area-pedido { grid-area: pedido; min-width: 0; }
   .area-izq { grid-area: izq; min-width: 0; }
   .area-der { grid-area: der; min-width: 0; }
 
-  /* Compu: pedido a la izquierda, el resto en una columna a la derecha */
   @media (min-width: 992px) {
     .cliente {
       max-width: none;
@@ -464,12 +452,10 @@
         'pedido der';
       align-items: start;
     }
-    /* la columna lateral arranca a la altura de la tarjeta, no del saludo;
-       arriba de todo van sus pedidos, que es lo que más le importa */
+    /* arranca a la altura de la tarjeta, no del saludo */
     .area-izq { margin-top: 5.25rem; }
   }
 
-  /* Día elegido en las listas laterales */
   .active-dia {
     background: var(--bs-primary-bg-subtle);
     box-shadow: inset 3px 0 0 var(--bs-primary);
@@ -514,13 +500,8 @@
     font-size: 4.5rem;
   }
 
-  /* ---------- Modo compacto para pantallas bajas ----------
-     max-height: 820px cubre las notebooks HD: 1280×720, 1366×768 y 1280×800
-     (el alto útil es todavía menor por la barra del navegador). En Full HD
-     (1920×1080) el alto supera los 820px y no se aplica; en celular tampoco,
-     porque exige min-width: 992px.
-     Se usa !important porque las utilidades de Bootstrap (p-4, my-4, py-3,
-     gap-4) ya lo traen y si no, ganarían. */
+  /* ---------- Pantallas bajas ---------- */
+  /* mismo corte que en app.css; !important porque si no ganan p-4, gap-4 y compañía */
   @media (min-width: 992px) and (max-height: 820px) {
     .cliente { gap: 1rem 1.5rem; }
     /* la columna lateral arranca a la altura del saludo */

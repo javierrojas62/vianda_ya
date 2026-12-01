@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // Tema guardado (oscuro por defecto). Va acá para que no se vea un parpadeo blanco al abrir.
+      // va antes que nada, si no hay un parpadeo blanco al abrir
       document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('vy_tema') || 'dark')
     </script>
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#fdf8f3" media="(prefers-color-scheme: light)" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- La fuente se carga sin frenar el primer dibujado (mientras tanto se usa la del sistema) -->
+    <!-- la fuente carga sin bloquear el primer render -->
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" /></noscript>
     <title>ViandaYa · Pedí tu vianda del día</title>

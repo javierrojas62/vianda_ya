@@ -1,8 +1,7 @@
 <script>
   import { supabase } from './supabase.js'
 
-  // email: para verificar la contraseña actual | onVolver: cerrar esta pantalla
-  // recuperacion: viene del link del mail "olvidé mi contraseña" → no se pide la actual
+  // recuperacion: vino del link de "olvidé mi contraseña", ahí no se pide la actual
   let { email, onVolver, recuperacion = false } = $props()
 
   let actual = $state('')
@@ -12,7 +11,6 @@
 
   let guardando = $state(false)
 
-  // El botón se habilita recién cuando el formulario está completo y es válido
   let valido = $derived(
     (recuperacion || actual.length > 0) && nueva.length >= 8 && nueva === repetir
   )
@@ -30,9 +28,7 @@
 
     guardando = true
 
-    // 1) Verificamos la contraseña actual volviendo a ingresar.
-    //    Así, si alguien encuentra la sesión abierta, no puede cambiarla.
-    //    (En la recuperación por mail no hace falta: el link ya prueba que es el dueño del mail)
+    // volvemos a loguear con la actual, por si alguien encuentra la sesión abierta
     const verificacion = recuperacion
       ? { error: null }
       : await supabase.auth.signInWithPassword({ email, password: actual })
@@ -42,7 +38,6 @@
       return
     }
 
-    // 2) Guardamos la nueva
     const { error: err } = await supabase.auth.updateUser({ password: nueva })
     if (err) {
       error = err.code === 'same_password'
@@ -76,7 +71,7 @@
         <p class="text-secondary small mb-4">{email}</p>
 
         <form class="d-grid gap-3" onsubmit={guardar}>
-          <!-- Oculto: les dice a los gestores de contraseñas a qué cuenta corresponde la nueva -->
+          <!-- oculto, es para que el gestor de contraseñas sepa de qué cuenta es -->
           <input type="email" autocomplete="username" value={email} hidden readonly />
           {#if !recuperacion}
           <div class="form-floating">

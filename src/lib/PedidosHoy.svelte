@@ -3,8 +3,8 @@
   import { hoy, pesos, hora, urlImagen } from './utils.js'
 
   const fechaHoy = hoy()
-  let fecha = $state(fechaHoy) // día que se está mirando (hoy o uno siguiente con menú)
-  let dias = $state([]) // hoy + días siguientes con menú cargado
+  let fecha = $state(fechaHoy)
+  let dias = $state([])
   let esHoy = $derived(fecha === fechaHoy)
 
   // "2026-11-24" -> { corto: "mar 24", largo: "martes 24/11" }
@@ -15,26 +15,24 @@
   }
 
   let pedidos = $state([])
-  let ventas = $state([]) // ventas de mostrador del día (sin cliente registrado)
+  let ventas = $state([]) // mostrador = ventas sin cliente registrado
   let menu = $state(null)
-  let foto = $state(null) // URL de la foto del plato de hoy
-  let fotoDe = '' // nombre del plato de esa foto
+  let foto = $state(null)
+  let fotoDe = ''
   let cargando = $state(true)
   let error = $state('')
 
-  // Totales: se recalculan solos cuando cambia la lista
   let activos = $derived(pedidos.filter((p) => p.estado !== 'cancelado'))
   let viandasMostrador = $derived(ventas.reduce((s, v) => s + v.cantidad, 0))
-  // Viandas del día: pedidos web + mostrador
   let totalViandas = $derived(activos.reduce((s, p) => s + p.cantidad, 0) + viandasMostrador)
   let pendientes = $derived(
     activos.filter((p) => p.estado === 'pendiente').reduce((s, p) => s + p.cantidad, 0)
   )
-  // Lo de mostrador cuenta como entregado (sale en el momento): Viandas = Por entregar + Entregadas
+  // lo de mostrador sale en el momento, cuenta como entregado
   let entregadas = $derived(totalViandas - pendientes)
-  // null = el local no puso límite para hoy (descuenta web + mostrador)
+  // null = sin límite. Descuenta web y mostrador
   let quedan = $derived(menu?.stock == null ? null : Math.max(0, menu.stock - totalViandas))
-  // Cada venta suma con el precio que tenía cuando se hizo
+  // cada venta va con el precio que tenía cuando se hizo
   let importeMostrador = $derived(ventas.reduce((s, v) => s + v.cantidad * Number(v.precio_unitario), 0))
   let recaudacion = $derived(
     activos.reduce((s, p) => s + p.cantidad * Number(p.precio_unitario), 0) + importeMostrador
@@ -46,7 +44,6 @@
   let errorMostrador = $state('')
   let maximoMostrador = $derived(quedan === null ? Infinity : quedan)
 
-  // Días siguientes con menú (con cuántas viandas lleva pedidas cada uno)
   async function cargarDias() {
     const [m, p] = await Promise.all([
       supabase.from('menu_dia').select('fecha').gt('fecha', fechaHoy).order('fecha').limit(10),
@@ -54,7 +51,7 @@
     ])
     const viandas = {}
     for (const x of p.data ?? []) viandas[x.fecha] = (viandas[x.fecha] ?? 0) + x.cantidad
-    const fechas = [...new Set([fechaHoy, ...(m.data ?? []).map((x) => x.fecha)])] // sin repetidos
+    const fechas = [...new Set([fechaHoy, ...(m.data ?? []).map((x) => x.fecha)])]
     dias = fechas.map((f) => ({ fecha: f, viandas: viandas[f] ?? 0 }))
   }
 
@@ -81,16 +78,16 @@
         .eq('fecha', f)
         .order('created_at')
     ])
-    if (f !== fecha) return // cambió de día mientras cargaba: esta respuesta ya no sirve
+    if (f !== fecha) return // cambió de día mientras cargaba, esta respuesta ya no sirve
     if (p.error) error = 'No se pudieron cargar los pedidos'
     else pedidos = p.data
-    ventas = v.data ?? [] // si la tabla todavía no existe, el panel sigue andando sin mostrador
+    ventas = v.data ?? [] // si la tabla de mostrador no existe el panel anda igual
     menu = m.data
     if (!menu) {
       foto = null
       fotoDe = ''
     }
-    // La foto solo se busca si cambió el plato (cargar() corre en cada pedido nuevo)
+    // cargar() corre con cada pedido nuevo, la foto solo se busca si cambió el plato
     if (menu && menu.descripcion !== fotoDe) {
       fotoDe = menu.descripcion
       const { data: plato } = await supabase.from('platos').select('imagen').eq('nombre', menu.descripcion).maybeSingle()
@@ -103,18 +100,17 @@
     cargar()
     cargarDias()
 
-    // Tiempo real: cada vez que un cliente pide, cambia o cancela, se recarga la lista
     const canal = supabase
       .channel('pedidos-hoy')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => {
         cargar()
-        cargarDias() // actualiza el contador de cada día
+        cargarDias()
       })
-      // Ventas de mostrador (también las que registra otra compu del local)
+      // también llegan las que carga otra compu del local
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas_mostrador' }, () => cargar())
       .subscribe()
 
-    return () => supabase.removeChannel(canal) // limpieza al cambiar de pestaña
+    return () => supabase.removeChannel(canal)
   })
 
   async function cambiarEstado(pedido, estado) {
@@ -126,7 +122,7 @@
   async function registrarVenta() {
     errorMostrador = ''
     registrando = true
-    // La fecha (hoy en Argentina) y el precio los completa la base
+    // fecha y precio los pone la base
     const { error: err } = await supabase.from('ventas_mostrador').insert({ cantidad: cantidadMostrador })
     if (err) {
       errorMostrador = err.message?.includes('SIN_STOCK')
@@ -135,7 +131,7 @@
     } else {
       cantidadMostrador = 1
     }
-    await cargar() // totales y stock al día (también llega por tiempo real)
+    await cargar() // sin esperar al tiempo real
     if (cantidadMostrador > maximoMostrador) cantidadMostrador = Math.max(1, maximoMostrador)
     registrando = false
   }
@@ -151,7 +147,7 @@
 </script>
 
 {#if dias.length > 1}
-  <!-- Hoy + días siguientes con menú; el número es cuántas viandas van pedidas -->
+  <!-- chips de días: el número son las viandas pedidas -->
   <div class="d-flex gap-2 overflow-auto pb-2 mb-3">
     {#each dias as d (d.fecha)}
       <button
@@ -250,7 +246,7 @@
   {#if error}<div class="alert alert-danger">{error}</div>{/if}
 
   {#if esHoy && menu}
-    <!-- Venta de mostrador: viandas que salen sin cliente registrado -->
+    <!-- venta de mostrador -->
     <div class="card mb-4">
       <div class="card-header py-3"><i class="bi bi-shop me-2 text-primary"></i>Venta de mostrador</div>
       <div class="card-body d-flex flex-wrap align-items-center gap-3">
@@ -333,7 +329,7 @@
                 </td>
                 <td class="text-end celda-acciones">
                   {#if !esHoy}
-                    <!-- Los pedidos anticipados se entregan el día que corresponde -->
+                    <!-- los anticipados se entregan el día que les toca -->
                   {:else if p.estado === 'pendiente'}
                     <button class="btn btn-sm btn-success" onclick={() => cambiarEstado(p, 'entregado')}>
                       <i class="bi bi-check2 me-1"></i>Entregado
@@ -355,16 +351,13 @@
 
 <style>
   .min-w-0 { min-width: 0; }
-  /* El total se achica en pantallas angostas en vez de salirse de la tarjeta */
   .monto-kpi { font-size: clamp(1rem, 4.2vw, 1.25rem); white-space: nowrap; }
 
-  /* Pedido entregado: se atenúa con el gris secundario (que cumple el contraste),
-     no con transparencia, que dejaba el texto ilegible */
+  /* gris y no opacity: con transparencia el texto quedaba ilegible */
   .entregado > td,
   .entregado a { color: var(--bs-secondary-color) !important; }
   .entregado .celda-titulo { font-weight: 400 !important; }
 
-  /* Foto del plato del día: cuadrada, recortada sin deformar */
   .foto-plato {
     width: 72px;
     height: 72px;

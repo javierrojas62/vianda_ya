@@ -2,7 +2,6 @@
   import { supabase } from './supabase.js'
   import { hoy, pesos, urlImagen, achicarImagen } from './utils.js'
 
-  // Próximos 10 días hábiles (lunes a viernes) desde hoy
   function proximosDiasHabiles(cantidad) {
     const [a, m, d] = hoy().split('-').map(Number)
     const fecha = new Date(Date.UTC(a, m - 1, d, 12))
@@ -30,17 +29,15 @@
   let stocks = $state({}) // { 'AAAA-MM-DD': 40 } (sin entrada = sin límite)
   let nuevoPlato = $state('')
 
-  // Edición de platos
   let editandoId = $state(null)
   let nombreEditado = $state('')
   let subiendoId = $state(null)
 
-  // Horario de pedidos ("HH:MM", el formato de <input type="time">)
+  // "HH:MM", lo que usa <input type="time">
   let horaDesde = $state('09:00')
   let horaHasta = $state('12:00')
   let horarioGuardado = $state({ desde: '09:00', hasta: '12:00' })
 
-  // WhatsApp del local (lo ven los clientes en "Info del local")
   let whatsapp = $state('')
   let whatsappGuardado = $state('')
 
@@ -105,7 +102,6 @@
   }
 
   // ---------- Menú por día ----------
-  // Cuántos pedidos (no cancelados) hay para una fecha
   async function contarPedidos(fecha) {
     const { count } = await supabase
       .from('pedidos')
@@ -116,7 +112,7 @@
   }
 
   async function elegir(fecha, descripcion) {
-    // Los clientes pueden pedir por adelantado: avisar si ese día ya tiene pedidos
+    // pueden pedir por adelantado: avisamos si ese día ya tiene pedidos
     const hayPedidos = menus[fecha] ? await contarPedidos(fecha) : 0
     if (hayPedidos > 0) {
       const accion = descripcion ? `cambiar "${menus[fecha]}" por "${descripcion}"` : 'sacar el menú'
@@ -169,7 +165,7 @@
   // ---------- WhatsApp ----------
   async function guardarWhatsapp(e) {
     e.preventDefault()
-    const numero = whatsapp.replace(/\D/g, '') // solo dígitos
+    const numero = whatsapp.replace(/\D/g, '')
     if (numero && numero.length < 10) {
       avisar('El número parece incompleto. Usá el formato con código de país, ej: 5492644104912', true)
       return
@@ -183,7 +179,7 @@
   }
 
   // ---------- Stock diario ----------
-  // Vacío = sin límite
+  // vacío = sin límite
   async function guardarStock(fecha, valor) {
     const stock = valor === '' ? null : Math.max(0, Math.floor(Number(valor)))
     const { error: err } = await supabase.from('menu_dia').update({ stock }).eq('fecha', fecha)
@@ -209,7 +205,6 @@
     }
   }
 
-  // ¿Está en el menú de hoy o de un día próximo?
   function enMenu(plato) {
     return Object.entries(menus).some(([f, d]) => d === plato.nombre && f >= fechaHoy)
   }
@@ -231,7 +226,7 @@
     else {
       editandoId = null
       avisar('Plato renombrado. Los menús de hoy en adelante se actualizaron.')
-      cargar() // la base actualizó los menús: los volvemos a traer
+      cargar() // la base actualizó los menús, hay que traerlos de nuevo
     }
   }
 
@@ -258,13 +253,13 @@
     subiendoId = plato.id
     try {
       const imagen = await achicarImagen(archivo)
-      // nombre nuevo cada vez: evita que el navegador muestre la foto vieja guardada en caché
+      // nombre nuevo cada vez, si no el navegador muestra la foto vieja de la caché
       const ruta = `${plato.id}-${Date.now()}.webp`
       const subida = await supabase.storage.from('platos').upload(ruta, imagen, { contentType: 'image/webp' })
       if (subida.error) throw subida.error
       const { error: err } = await supabase.from('platos').update({ imagen: ruta }).eq('id', plato.id)
       if (err) throw err
-      if (plato.imagen) await supabase.storage.from('platos').remove([plato.imagen]) // borra la anterior
+      if (plato.imagen) await supabase.storage.from('platos').remove([plato.imagen])
       plato.imagen = ruta
       avisar('Foto actualizada')
     } catch (err) {
@@ -426,7 +421,6 @@
       <ul class="list-group list-group-flush mt-3">
         {#each platos as p (p.id)}
           <li class="list-group-item d-flex align-items-center gap-3">
-            <!-- Foto: tocarla abre el selector de archivos (en el celular, también la cámara) -->
             <label class="miniatura" title={p.imagen ? 'Cambiar foto' : 'Agregar foto'}>
               {#if subiendoId === p.id}
                 <span class="spinner-border spinner-border-sm text-primary"></span>
@@ -467,7 +461,7 @@
                 <button class="btn btn-sm btn-link text-secondary boton-icono" title="Renombrar" aria-label="Renombrar {p.nombre}" onclick={() => editarPlato(p)}>
                   <i class="bi bi-pencil"></i>
                 </button>
-                <!-- Borrar va separado de los demás para no tocarlo sin querer (y pide confirmación) -->
+                <!-- borrar va aparte, que no se toque sin querer -->
                 <button class="btn btn-sm btn-link text-danger boton-icono ms-2" title="Borrar" aria-label="Borrar {p.nombre}" onclick={() => borrarPlato(p)}>
                   <i class="bi bi-trash"></i>
                 </button>

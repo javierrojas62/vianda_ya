@@ -1,22 +1,13 @@
 <script>
   import { fade } from 'svelte/transition'
 
-  // Pantalla de bienvenida con el logo animado.
-  // - Efecto principal: "Liquid Glass Logo" de ReactDrops (WebGL2). Una gota de vidrio
-  //   se forma, refracta el logo y termina mostrando "ViandaYa". Usamos solo su motor
-  //   (TypeScript puro), sin React. Se descarga solo cuando la intro se muestra
-  //   (una vez por sesión): el resto de las veces no pesa nada.
-  // - Si el navegador no soporta WebGL2, se muestra una animación CSS más simple.
-  // Se ve una vez por sesión del navegador; tocar la pantalla la saltea.
-  // Si el usuario pidió "reducir movimiento" en su sistema, no se muestra.
+  // efecto Liquid Glass Logo de ReactDrops: solo el motor, sin React, y se baja recién cuando hay intro
   const yaSeVio = sessionStorage.getItem('vy_intro') === '1'
   const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   let visible = $state(!yaSeVio && !sinMovimiento)
 
-  // ¿El equipo puede con el efecto de vidrio? Si el navegador dibuja sin placa de video
-  // (por software), el efecto se calcula en el procesador y traba el celular varios segundos.
-  // En ese caso, o con ahorro de datos o poca memoria, usamos la animación CSS liviana.
+  // sin placa de video (render por software) el vidrio traba el celular, mejor la versión CSS
   function equipoAptoParaVidrio() {
     if (navigator.connection?.saveData) return false
     if ((navigator.deviceMemory ?? 8) < 4) return false
@@ -25,17 +16,16 @@
       if (!gl) return false
       const info = gl.getExtension('WEBGL_debug_renderer_info')
       const placa = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
-      gl.getExtension('WEBGL_lose_context')?.loseContext() // libera este contexto de prueba
+      gl.getExtension('WEBGL_lose_context')?.loseContext() // era solo de prueba
       return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(placa)
     } catch {
       return false
     }
   }
   let modo = $state('vidrio') // 'vidrio' | 'css'
-  let listo = $state(false) // el canvas se muestra recién cuando el efecto cargó
+  let listo = $state(false)
   let canvas = $state(null)
 
-  // Colores según el tema actual (oscuro por defecto)
   const oscuro = document.documentElement.getAttribute('data-bs-theme') !== 'light'
   const colores = oscuro
     ? { background: '#17120f', textColor: '#ece4dc', theme: 'dark' }
@@ -51,7 +41,7 @@
     const cerrarEn = (ms) => (t = setTimeout(() => (visible = false), ms))
     const usarCss = () => {
       modo = 'css'
-      cerrarEn(2000) // la animación CSS dura ~2 s
+      cerrarEn(2000) // lo que dura la animación CSS
     }
 
     if (!equipoAptoParaVidrio()) {
@@ -69,9 +59,9 @@
             ...lg.liquidGlassLogoDefaults,
             ...colores,
             logo: '/logo-silueta.svg',
-            logoColor: '#ffffff', // la cazuela en blanco...
-            tileColor: '#e8590c', // ...sobre el cuadrado naranja de la marca
-            ending: 'wordmark', // termina mostrando logo + nombre
+            logoColor: '#ffffff',
+            tileColor: '#e8590c',
+            ending: 'wordmark',
             mark: 'logo',
             text: 'ViandaYa',
             fontFamily: "'Nunito', system-ui, sans-serif",
@@ -79,7 +69,7 @@
             fontStretch: 'normal',
             fontSize: 72,
             loop: false,
-            // en celulares, menos resolución: casi no se nota y es mucho más liviano
+            // menos resolución en celular: casi no se nota y alivia bastante
             maxDpr: window.innerWidth < 768 ? 1.5 : 2
           }),
           () => (listo = true)
@@ -87,21 +77,20 @@
         } catch {
           motor = null
         }
-        if (motor) cerrarEn(lg.liquidGlassLogoDuration * 1000 + 600) // 3,3 s del efecto + pausa para leer el nombre
+        if (motor) cerrarEn(lg.liquidGlassLogoDuration * 1000 + 600) // + una pausa para leer el nombre
         else usarCss() // sin WebGL2
       })
-      .catch(() => !cancelado && usarCss()) // no se pudo descargar el efecto
+      .catch(() => !cancelado && usarCss())
 
     return () => {
       cancelado = true
       clearTimeout(t)
-      motor?.dispose() // libera la memoria de WebGL
+      motor?.dispose()
     }
   })
 </script>
 
 {#if visible}
-  <!-- Tocar la pantalla la saltea -->
   <div
     class="intro"
     style:background={colores.background}
@@ -112,7 +101,7 @@
     {#if modo === 'vidrio'}
       <canvas bind:this={canvas} class="vidrio" class:listo aria-label="ViandaYa"></canvas>
     {:else}
-      <!-- Respaldo sin WebGL2 -->
+      <!-- respaldo sin WebGL2 -->
       <svg class="logo" viewBox="0 0 512 512" aria-hidden="true">
         <rect class="fondo" width="512" height="512" rx="112" fill="#e8590c" />
         <g transform="translate(64 56) scale(0.375)">

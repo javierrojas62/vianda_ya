@@ -1,4 +1,4 @@
-// Fecha de hoy en Argentina, formato AAAA-MM-DD (el mismo que usa la base)
+// hoy en hora argentina, AAAA-MM-DD como en la base
 export function hoy() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/San_Juan' })
 }
@@ -23,7 +23,7 @@ export function hora(ts) {
   })
 }
 
-// Hora actual en Argentina -> "10:35:12" (se compara como texto con las horas de la base)
+// "10:35:12" en hora argentina; se compara como texto contra las horas de la base
 export function horaActual() {
   return new Date().toLocaleTimeString('en-GB', {
     hour12: false,
@@ -37,14 +37,12 @@ export function horaCorta(h) {
   return mm === '00' ? String(Number(hh)) : `${Number(hh)}:${mm}`
 }
 
-// URL pública de una foto guardada en el bucket "platos" (null si no tiene)
 export function urlImagen(supabase, ruta) {
   if (!ruta) return null
   return supabase.storage.from('platos').getPublicUrl(ruta).data.publicUrl
 }
 
-// Achica una foto en el navegador antes de subirla: máx. 800px y formato WebP.
-// Una foto de celular de 4 MB queda en unos 100-200 KB.
+// 800px y WebP: una foto de celular de 4 MB queda en 100-200 KB
 export function achicarImagen(archivo, max = 800) {
   return new Promise((resolve, reject) => {
     const img = new Image()

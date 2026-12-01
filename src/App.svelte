@@ -4,8 +4,7 @@
   import EstadoConexion from './lib/EstadoConexion.svelte'
   import Intro from './lib/Intro.svelte'
 
-  // Carga diferida: cada pantalla se descarga la primera vez que se necesita.
-  // "??=" guarda la promesa, así no se vuelve a pedir el archivo.
+  // carga diferida: ??= guarda la promesa y el archivo no se vuelve a pedir
   let pantallas = {}
   const cargarPantalla = {
     local: () => (pantallas.local ??= import('./lib/Local.svelte')),
@@ -14,9 +13,9 @@
   }
   import { vigilarInactividad, olvidarActividad } from './lib/inactividad.js'
 
-  // Tiempo máximo sin actividad antes de cerrar la sesión
-  const LIMITE_LOCAL = 8 * 60 * 60 * 1000 // 8 horas
-  const LIMITE_CLIENTE = 5 * 60 * 1000 // 5 minutos
+  // tiempo sin actividad hasta cerrar la sesión
+  const LIMITE_LOCAL = 8 * 60 * 60 * 1000
+  const LIMITE_CLIENTE = 5 * 60 * 1000
 
   let session = $state(null)
   let perfil = $state(null)
@@ -24,7 +23,7 @@
   let avisoSesion = $state('')
   let vista = $state('inicio') // 'inicio' | 'clave' | 'recuperar'
 
-  // Tema: index.html ya lo aplicó al abrir (oscuro por defecto); acá solo se cambia
+  // el tema inicial ya lo pone index.html, acá solo se cambia
   let tema = $state(document.documentElement.getAttribute('data-bs-theme') ?? 'dark')
 
   function cambiarTema() {
@@ -44,26 +43,23 @@
   }
 
   $effect(() => {
-    // Se dispara al abrir la página y cada vez que alguien entra o sale
     const { data } = supabase.auth.onAuthStateChange((evento, s) => {
       session = s
-      // Volvió desde el link de "olvidé mi contraseña": mostramos la pantalla para elegir una nueva
       if (evento === 'PASSWORD_RECOVERY') {
-        olvidarActividad() // el contador de inactividad arranca de cero
+        olvidarActividad()
         vista = 'recuperar'
       }
       if (s) {
-        // setTimeout: Supabase recomienda no llamar a la base dentro de este callback directamente
+        // Supabase pide no consultar la base directo dentro de este callback, por eso el setTimeout
         setTimeout(() => cargarPerfil(s.user.id), 0)
       } else {
         perfil = null
         cargando = false
       }
     })
-    return () => data.subscription.unsubscribe() // limpieza al desmontar
+    return () => data.subscription.unsubscribe()
   })
 
-  // Cuando hay alguien conectado, vigila la inactividad según su rol
   $effect(() => {
     if (!session || !perfil) return
     const limite = perfil.rol === 'local' ? LIMITE_LOCAL : LIMITE_CLIENTE
@@ -72,8 +68,7 @@
     )
   })
 
-  // Pantalla de contraseña con su propia entrada en el historial (#contrasena):
-  // el botón "Atrás" del navegador vuelve a la app en vez de salir de ella.
+  // #contrasena tiene su entrada en el historial: el Atrás del navegador vuelve a la app en vez de salir
   function abrirClave() {
     vista = 'clave'
     history.pushState({ vy: 'clave' }, '', '#contrasena')
@@ -83,7 +78,7 @@
     else vista = 'inicio'
   }
   $effect(() => {
-    // si recargó estando en #contrasena, se limpia (no toca los #access_token de Supabase)
+    // si recargó en #contrasena lo limpiamos (sin tocar el #access_token de Supabase)
     if (location.hash === '#contrasena') history.replaceState(null, '', location.pathname)
     const alVolver = () => {
       if (vista === 'clave' && history.state?.vy !== 'clave') vista = 'inicio'
@@ -104,7 +99,6 @@
   <div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
 {/snippet}
 
-<!-- Para quien navega con teclado: primer Tab salta directo al contenido -->
 <a class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-primary btn-sm z-3" href="#contenido">
   Saltar al contenido
 </a>
