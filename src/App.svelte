@@ -3,6 +3,7 @@
   import Auth from './lib/Auth.svelte'
   import EstadoConexion from './lib/EstadoConexion.svelte'
   import Intro from './lib/Intro.svelte'
+  import CuentaPendiente from './lib/componentes/CuentaPendiente.svelte'
 
   // carga diferida: ??= guarda la promesa y el archivo no se vuelve a pedir
   let pantallas = {}
@@ -41,6 +42,14 @@
     perfil = data
     cargando = false
   }
+
+  // WhatsApp del local para el botón de "pedir el alta" (solo dígitos, como en Cliente.svelte)
+  let whatsappLocal = $state('')
+  $effect(() => {
+    if (!perfil || perfil.aprobado) return
+    supabase.from('ajustes').select('whatsapp').eq('id', 1).single()
+      .then(({ data }) => (whatsappLocal = (data?.whatsapp ?? '').replace(/\D/g, '')))
+  })
 
   $effect(() => {
     const { data } = supabase.auth.onAuthStateChange((evento, s) => {
@@ -185,13 +194,12 @@
       <Local />
     {/await}
   {:else if !perfil?.aprobado}
-    <div class="card mx-auto text-center p-4 p-md-5" style="max-width: 480px">
-      <i class="bi bi-hourglass-split display-4 text-primary"></i>
-      <h1 class="h4 fw-bold mt-3">Tu cuenta está en revisión</h1>
-      <p class="text-secondary mb-0">
-        El local tiene que aprobarte antes de que puedas pedir. Apenas lo haga, vas a ver el menú del día acá.
-      </p>
-    </div>
+    <CuentaPendiente
+      nombre={perfil?.nombre ?? ''}
+      apellido={perfil?.apellido}
+      email={session.user.email}
+      whatsapp={whatsappLocal}
+    />
   {:else}
     {#await cargarPantalla.cliente()}
       {@render cargandoPantalla()}

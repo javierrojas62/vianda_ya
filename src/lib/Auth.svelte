@@ -42,7 +42,8 @@
         options: { data: { nombre, apellido, telefono, direccion } }
       })
       if (err) error = err.message
-      else if (!data.session) mensaje = 'Te enviamos un mail para confirmar la cuenta.'
+      else if (!data.session)
+        mensaje = 'Te enviamos un mail para confirmar la cuenta.\nCuando lo confirmes e ingreses, vas a poder pedir el alta por WhatsApp desde la app.'
     }
 
     enviando = false
@@ -139,7 +140,8 @@
               <div class="alert alert-danger py-2 mb-0"><i class="bi bi-exclamation-circle me-2"></i>{error}</div>
             {/if}
             {#if mensaje}
-              <div class="alert alert-success py-2 mb-0"><i class="bi bi-envelope-check me-2"></i>{mensaje}</div>
+              <!-- pre-line: el \n del mensaje del registro pasa a ser un salto de línea -->
+              <div class="alert alert-success py-2 mb-0" style="white-space: pre-line"><i class="bi bi-envelope-check me-2"></i>{mensaje}</div>
             {/if}
 
             <button type="submit" class="btn btn-primary btn-lg" disabled={enviando}>
