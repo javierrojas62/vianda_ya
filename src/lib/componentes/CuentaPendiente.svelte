@@ -1,4 +1,4 @@
-<!-- aviso para el cliente que todavía no fue aprobado, con el botón para pedir el alta por WhatsApp -->
+  <!-- aviso para el cliente que todavía no fue aprobado, con el botón para pedir el alta por WhatsApp -->
 <script>
   let { nombre, apellido, email, whatsapp } = $props()
 
